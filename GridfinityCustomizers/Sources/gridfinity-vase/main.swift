@@ -14,8 +14,11 @@ import GridfinityModels
 //   it: the bin's settings in "Vase bin", the magnet holes in "Vase base", and the base
 //   attachment and the color in both, so both tabs share one value;
 // - the conditional controls are read only when they matter: the height control of the chosen
-//   height style, the snap for the two millimeter styles, the funnels with tabs, the pinch with
-//   the lip, the front inset with the scoop.
+//   height style, the snap for the two millimeter styles, the tab style when the bin can have
+//   tabs, the funnels when the bin's tabs can have them, the pinch with the lip, the front inset
+//   with the scoop. The tab and funnel conditions are `VaseGeometry.tabsPossible` and
+//   `funnelsPossible` of the bin's validated configuration, so the page and the geometry agree;
+//   an unlisted control keeps its default, which the bin then does not use.
 //
 // Every default comes from `VaseInput.defaults`, and every range from `VaseLimits`.
 
@@ -49,6 +52,23 @@ let tallThinBin: VaseConfiguration = {
     return input.configuration
 }()
 
+/// The thickest layer with the most bottom layers, as many as the floor limit allows: the example
+/// the Bottom layers description gives.
+let thickLayers: VaseConfiguration = {
+    var input = defaults
+    input.nozzle = VaseLimits.nozzle.upperBound
+    input.layer = VaseLimits.layer.upperBound
+    input.bottomLayers = VaseLimits.bottomLayers.upperBound
+    return input.configuration
+}()
+
+let bottomLayersDescription = """
+    Solid layers at the bottom (bottom_layer), as set in the slicer. 0 leaves the bin without a \
+    floor; the base always has at least one. The floor is at most \
+    \(millimeters(VaseLimits.maxFloor)) mm thick, so thick layers allow fewer: layer height \
+    \(millimeters(thickLayers.layer)) mm allows \(thickLayers.bottomLayers).
+    """
+
 let compartmentsDescription = """
     Compartments along X (n_divx), at most \(VaseLimits.compartmentsPerCell) per grid cell. Each \
     extra compartment adds a divider, built one block per layer, and a bin has at most \
@@ -67,7 +87,7 @@ await Project(packageRelative: "Models") {
     var layer = defaults.layer
 
     @Parameter("Bottom layers", in: VaseLimits.bottomLayers, unit: "layers",
-               description: "Solid layers at the bottom (bottom_layer), as set in the slicer. 0 leaves the bin without a floor; the base always has at least one.")
+               description: bottomLayersDescription)
     var bottomLayers = defaults.bottomLayers
 
     @Parameter("Grid width", in: VaseLimits.gridSize, unit: "cells",
@@ -101,17 +121,17 @@ await Project(packageRelative: "Models") {
                description: compartmentsDescription)
     var compartments = defaults.compartments
 
-    @Parameter("Tab style", description: "How the label tabs are laid out (style_tab). Compartments too narrow for a 42 mm tab get broken tabs. Bins of 3 units or less, and bins whose tabs would reach below the bed, have none.")
-    var tabStyle = defaults.tabStyle
-
-    @Parameter("Funnels", description: "Finger grips behind the tabs (enable_funnel), where the compartments are wide enough")
-    var funnel = defaults.funnel
-
     @Parameter("Stacking lip", description: "The lip on top that lets bins stack (enable_lip). Without it the wall is 0.95 mm thick, as in the original.")
     var lip = defaults.lip
 
     @Parameter("Pinch", description: "A groove in the lip that stiffens it (enable_pinch)")
     var pinch = defaults.pinch
+
+    @Parameter("Tab style", description: "How the label tabs are laid out (style_tab). Compartments too narrow for a 42 mm tab get broken tabs. Listed only for bins that can have tabs: bins of 3 units or less, and bins whose tabs would reach below the bed, have none.")
+    var tabStyle = defaults.tabStyle
+
+    @Parameter("Funnels", description: "Finger grips behind the tabs (enable_funnel). Listed only for bins with tabs whose compartments are wide enough for them.")
+    var funnel = defaults.funnel
 
     @Parameter("Scoop", description: "A ramp at the front for taking parts out, with a solid front wall (enable_scoop_chamfer)")
     var scoop = defaults.scoop
@@ -173,10 +193,12 @@ await Project(packageRelative: "Models") {
             input.snapHeight = snapHeight
         }
         input.compartments = compartments
-        input.tabStyle = tabStyle
-        if input.tabStyle != .none { input.funnel = funnel }
+        // The lip comes before the tabs: it sets the height of an Overall height bin, which
+        // decides whether the bin can have tabs
         input.lip = lip
         if input.lip { input.pinch = pinch }
+        if VaseGeometry(input.configuration).tabsPossible { input.tabStyle = tabStyle }
+        if VaseGeometry(input.configuration).funnelsPossible { input.funnel = funnel }
         input.scoop = scoop
         if input.scoop { input.inset = inset }
         input.baseStyle = baseStyle

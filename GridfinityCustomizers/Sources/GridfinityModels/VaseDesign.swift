@@ -2,6 +2,10 @@ import Cadova
 import GridfinityRebuilt
 
 /// The vase bin and base of a configuration, placed as the downloads place them: on the bed.
+///
+/// The configuration must be validated (`VaseConfiguration.validated()`, which
+/// `VaseInput.configuration` applies). `VaseDesign` builds what it is given: values outside
+/// `VaseLimits` can trap (no compartments, or a grid of 0 cells) or build broken geometry.
 public struct VaseDesign: Sendable {
     public let configuration: VaseConfiguration
     public let geometry: VaseGeometry

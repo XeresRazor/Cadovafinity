@@ -16,7 +16,12 @@ struct VaseBinTests {
         try await expectMatchesReference(name, bin, references: refs)
     }
 
-    @Test(arguments: ["vase_default", "vase_2x1_div3_broken", "vase_short_bottomless"])
+    /// The sections cross both slab parities and the magic slice (all three of the first cases),
+    /// and the hollow tab where it opens through the -Y wall, the funnels, the dividers' free top
+    /// layer, the pinch and the lipless top (`vase_default`, `vase_3x1_div2_auto`,
+    /// `vase_2x2_center_nolip`; see SECTIONS in generate.py).
+    @Test(arguments: ["vase_default", "vase_2x1_div3_broken", "vase_short_bottomless", "vase_3x1_div2_auto",
+                      "vase_2x2_center_nolip"])
     func `the bin's layers match OpenSCAD`(_ name: String) async throws {
         let bin = VaseGeometry(try VaseReference.configuration(name)).bin(cornerSegments: 16)
         try await expectSectionsMatchReference(name, bin, references: refs)

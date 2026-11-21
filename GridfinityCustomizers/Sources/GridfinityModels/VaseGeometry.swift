@@ -7,6 +7,10 @@ import GridfinityRebuilt
 ///
 /// OpenSCAD keeps these as file-level variables that every module reads. Names follow the
 /// OpenSCAD variables in camelCase.
+///
+/// The configuration must be validated (`VaseConfiguration.validated()`, which
+/// `VaseInput.configuration` applies): values outside `VaseLimits` can trap (no compartments, or
+/// a grid of 0 cells) or build broken geometry.
 public struct VaseGeometry: Sendable {
     /// `d_tabh` in standard.scad: the tab's height, measured from the inner wall.
     public static let dTabh = 15.85
@@ -36,6 +40,10 @@ public struct VaseGeometry: Sendable {
     public let dEdge: Double
     /// n_st: the tab style the bin gets.
     public let tabStyle: VaseTabStyle
+    /// Whether the bin can have tabs: more than 3 in `gridz` (line 87) and, with
+    /// `keepTabsAboveBed`, a tab wedge that stays above the bed (QV1). It does not depend on the
+    /// tab style; without it every style builds the bin without tabs.
+    public let tabsPossible: Bool
     /// n_x: the number of tabs.
     public let tabCopies: Int
     /// spacing: the compartment pitch along X.
@@ -69,9 +77,9 @@ public struct VaseGeometry: Sendable {
         tabRun = Self.dTabh * cos(angle)
         tabRise = Self.dTabh * sin(angle)
         // Line 87, plus the bed gate (QV1): the wedge's lowest point is height + 2.1 - 2 * tabRise.
-        let tabsOff = c.gridZ <= 3 || (c.keepTabsAboveBed && height + 2.1 - 2 * tabRise < 0)
+        tabsPossible = !(c.gridZ <= 3 || (c.keepTabsAboveBed && height + 2.1 - 2 * tabRise < 0))
         let s = c.tabStyle
-        tabStyle = tabsOff ? .none
+        tabStyle = !tabsPossible ? .none
             : dEdge < 2 && s != .continuous && s != .none ? .broken
             : s == .broken && c.compartments <= 1 ? .continuous
             : s

@@ -65,15 +65,20 @@ import GridfinityTestSupport
         return (catalog.models[0], catalog.models[1])
     }
 
-    /// The catalogs that together list every parameter: the default one (7 mm units, tabs, lip
-    /// and scoop on) and one for each millimeter height style.
-    static func allCatalogs() throws -> [Catalog] {
-        let first = try catalog()
-        let style = try #require(first.models[0].parameter("Height style")).key
-        return [first,
-                try catalog(values: [style: VaseHeightStyle.internalHeight.parameterString]),
-                try catalog(values: [style: VaseHeightStyle.externalHeight.parameterString])]
+    /// The values of the catalogs that together list every parameter: the default one (7 mm
+    /// units, tabs, lip and scoop on), one for each millimeter height style, and one with a single
+    /// compartment, wide enough for funnels.
+    static func allValues() throws -> [[String: String]] {
+        let first = try catalog().models[0]
+        let style = try #require(first.parameter("Height style")).key
+        let compartments = try #require(first.parameter("Compartments")).key
+        return [[:],
+                [style: VaseHeightStyle.internalHeight.parameterString],
+                [style: VaseHeightStyle.externalHeight.parameterString],
+                [compartments: "1"]]
     }
+
+    static func allCatalogs() throws -> [Catalog] { try allValues().map { try catalog(values: $0) } }
 
     /// Every parameter by label, from every tab of all the catalogs.
     static func allParameters() throws -> [String: Parameter] {
@@ -84,13 +89,12 @@ import GridfinityTestSupport
         return all
     }
 
-    /// The descriptions of the parameters by label, from the raw JSON of the catalogs of the
-    /// three height styles (`CatalogTests.Parameter` does not decode them).
+    /// The descriptions of the parameters by label, from the raw JSON of the catalogs of
+    /// `allValues()` (`CatalogTests.Parameter` does not decode them).
     static func parameterDescriptions() throws -> [String: String] {
-        let style = try #require(try catalog().models[0].parameter("Height style")).key
         var descriptions: [String: String] = [:]
-        for height in VaseHeightStyle.allCases {
-            descriptions.merge(try parameterDescriptions(values: [style: height.parameterString])) { a, _ in a }
+        for values in try allValues() {
+            descriptions.merge(try parameterDescriptions(values: values)) { a, _ in a }
         }
         return descriptions
     }
@@ -114,8 +118,11 @@ import GridfinityTestSupport
     static func keys() throws -> [String: String] { try allParameters().mapValues(\.key) }
 
     static let printer = ["Line width", "Layer height", "Bottom layers"]
-    static let bin = printer + ["Grid width", "Grid depth", "Height style", "Height", "Compartments", "Tab style",
-                                "Funnels", "Stacking lip", "Pinch", "Scoop", "Front inset", "Base attachment", "Color"]
+    /// Every control the bin tab can list, in order.
+    static let bin = printer + ["Grid width", "Grid depth", "Height style", "Height", "Compartments", "Stacking lip",
+                                "Pinch", "Tab style", "Funnels", "Scoop", "Front inset", "Base attachment", "Color"]
+    /// The default bin's controls: its compartments are too narrow for funnels.
+    static let defaultBin = bin.filter { $0 != "Funnels" }
     static let base = printer + ["Magnet holes", "Base attachment", "Color"]
 
     @Test func `two models with the page metadata and the credits`() throws {
@@ -151,8 +158,10 @@ import GridfinityTestSupport
 
     @Test func `each tab lists the controls its part reads, in order`() throws {
         let (bin, base) = try Self.tabs()
-        #expect(bin.labels == Self.bin)
+        #expect(bin.labels == Self.defaultBin)
         #expect(base.labels == Self.base)
+        let compartments = try #require(bin.parameter("Compartments")).key
+        #expect(try Self.tabs([compartments: "1"]).bin.labels == Self.bin)
         // One key per label across all catalogs, so the tabs share the values they both list
         var keys: [String: Set<String>] = [:]
         for catalog in try Self.allCatalogs() {
@@ -167,10 +176,10 @@ import GridfinityTestSupport
         let keys = try Self.keys()
         let style = try #require(keys["Height style"])
         func expected(_ heights: [String]) -> [String] {
-            Self.bin.map { $0 == "Height" ? heights : [$0] }.flatMap { $0 }
+            Self.defaultBin.map { $0 == "Height" ? heights : [$0] }.flatMap { $0 }
         }
         let units = try Self.tabs([style: VaseHeightStyle.sevenMillimeterUnits.parameterString])
-        #expect(units.bin.labels == Self.bin)
+        #expect(units.bin.labels == Self.defaultBin)
         let inside = try Self.tabs([style: VaseHeightStyle.internalHeight.parameterString])
         #expect(inside.bin.labels == expected(["Internal height", "Snap to 7 mm"]))
         let overall = try Self.tabs([style: VaseHeightStyle.externalHeight.parameterString])
@@ -181,21 +190,109 @@ import GridfinityTestSupport
     @Test func `conditional controls are listed only when they matter`() throws {
         let keys = try Self.keys()
         let tab = try #require(keys["Tab style"]), lip = try #require(keys["Stacking lip"])
-        let scoop = try #require(keys["Scoop"])
-        func without(_ label: String) -> [String] { Self.bin.filter { $0 != label } }
-        let noTabs = try Self.tabs([tab: VaseTabStyle.none.parameterString])
-        #expect(noTabs.bin.labels == without("Funnels"))
+        let scoop = try #require(keys["Scoop"]), compartments = try #require(keys["Compartments"])
+        func without(_ labels: String...) -> [String] { Self.bin.filter { !labels.contains($0) } }
+        // A single compartment is wide enough for funnels with every tab style but None
+        let wide = [compartments: "1"]
         for style in VaseTabStyle.allCases where style != .none {
-            #expect(try Self.tabs([tab: style.parameterString]).bin.labels == Self.bin, "\(style)")
+            #expect(try Self.tabs(wide.merging([tab: style.parameterString]) { $1 }).bin.labels == Self.bin, "\(style)")
         }
-        let noLip = try Self.tabs([lip: "false"])
+        let noTabs = try Self.tabs(wide.merging([tab: VaseTabStyle.none.parameterString]) { $1 })
+        #expect(noTabs.bin.labels == without("Funnels"))
+        let noLip = try Self.tabs(wide.merging([lip: "false"]) { $1 })
         #expect(noLip.bin.labels == without("Pinch"))
-        let noScoop = try Self.tabs([scoop: "false"])
+        let noScoop = try Self.tabs(wide.merging([scoop: "false"]) { $1 })
         #expect(noScoop.bin.labels == without("Front inset"))
-        let bare = try Self.tabs([tab: VaseTabStyle.none.parameterString, lip: "false", scoop: "false"])
-        #expect(bare.bin.labels == Self.bin.filter { !["Funnels", "Pinch", "Front inset"].contains($0) })
+        let bare = try Self.tabs(wide.merging([tab: VaseTabStyle.none.parameterString, lip: "false", scoop: "false"]) { $1 })
+        #expect(bare.bin.labels == without("Funnels", "Pinch", "Front inset"))
         // The base tab never lists the bin's controls
         for tabs in [noTabs, noLip, noScoop, bare] { #expect(tabs.base.labels == Self.base) }
+    }
+
+    @Test func `tab style and funnels are listed only when the bin can have them`() throws {
+        let keys = try Self.keys()
+        let units = try #require(keys["Height"]), style = try #require(keys["Height style"])
+        let inside = try #require(keys["Internal height"]), overall = try #require(keys["Overall height"])
+        let gridX = try #require(keys["Grid width"]), compartments = try #require(keys["Compartments"])
+        let lip = try #require(keys["Stacking lip"]), tab = try #require(keys["Tab style"])
+        func labels(_ values: [String: String]) throws -> [String] { try Self.tabs(values).bin.labels }
+        func lists(_ values: [String: String]) throws -> (tabs: Bool, funnels: Bool) {
+            let l = try labels(values)
+            return (l.contains("Tab style"), l.contains("Funnels"))
+        }
+        // The default bin has tabs, but its two compartments are too narrow for funnels
+        #expect(try lists([:]) == (true, false))
+        // So are two or three compartments in one cell, with every tab style
+        for n in ["2", "3"] {
+            for s in VaseTabStyle.allCases { #expect(try lists([compartments: n, tab: s.parameterString]) == (true, false), "\(n) \(s)") }
+        }
+        // Bins of 2 and 3 units have no tabs and so no funnels, even with one wide compartment;
+        // 4 units have both
+        for height in ["2", "3"] {
+            #expect(try lists([units: height]) == (false, false), "\(height)")
+            #expect(try lists([units: height, compartments: "1"]) == (false, false), "\(height)")
+        }
+        #expect(try lists([units: "4", compartments: "1"]) == (true, true))
+        // Wide compartments: two in three cells (62.75 mm each) get funnels, six do not (20.9 mm)
+        #expect(try lists([gridX: "3", compartments: "2"]) == (true, true))
+        #expect(try lists([gridX: "3", compartments: "6"]) == (true, false))
+        // Millimeter heights whose tabs would reach below the bed have neither (QV1): an internal
+        // height of 12 mm or 15.8 mm, but not 16.8 mm
+        let internalStyle = VaseHeightStyle.internalHeight.parameterString
+        for (height, expected) in [("12.8", false), ("15.8", false), ("16.8", true)] {
+            #expect(try lists([style: internalStyle, inside: height, compartments: "1"]) == (expected, expected), "\(height)")
+        }
+        // In Overall height the lip is part of the height: 24.8 mm has tabs only without it
+        let external = VaseHeightStyle.externalHeight.parameterString
+        #expect(try lists([style: external, overall: "24.8", compartments: "1"]) == (false, false))
+        #expect(try lists([style: external, overall: "24.8", compartments: "1", lip: "false"]) == (true, true))
+        // The page lists them exactly when the geometry has them
+        for values in [[units: "3"], [units: "4"], [style: internalStyle, inside: "15.8"], [style: internalStyle, inside: "16.8"],
+                       [style: external, overall: "24.8"], [style: external, overall: "24.8", lip: "false"]] {
+            for n in [1, 2] {
+                var input = VaseInput.defaults
+                input.compartments = n
+                switch values[style] {
+                case internalStyle?: input.heightStyle = .internalHeight; input.internalHeight = Double(values[inside]!)!
+                case external?: input.heightStyle = .externalHeight; input.externalHeight = Double(values[overall]!)!
+                default: input.unitsHeight = Double(values[units]!)!
+                }
+                input.lip = values[lip] != "false"
+                let g = VaseGeometry(input.configuration)
+                let listed = try lists(values.merging([compartments: String(n)]) { $1 })
+                #expect(listed == (g.tabsPossible, g.funnelsPossible), "\(values) \(n)")
+            }
+        }
+    }
+
+    /// The triangles of a 3MF model XML by their vertex coordinates, each starting at its least
+    /// vertex: the mesh without the order of its vertices and triangles, which varies between runs.
+    static func triangles(_ xml: String) -> Set<[String]> {
+        let vertices = xml.matches(of: /<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/).map { "\($0.1) \($0.2) \($0.3)" }
+        var set: Set<[String]> = []
+        for m in xml.matches(of: /<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/) {
+            let v = [m.1, m.2, m.3].map { vertices[Int($0)!] }
+            set.insert([[v[0], v[1], v[2]], [v[1], v[2], v[0]], [v[2], v[0], v[1]]].min { $0.lexicographicallyPrecedes($1) }!)
+        }
+        return set
+    }
+
+    @Test func `controls that are not listed do not change the download`() throws {
+        let keys = try Self.keys()
+        let units = try #require(keys["Height"]), tab = try #require(keys["Tab style"])
+        let funnel = try #require(keys["Funnels"]), compartments = try #require(keys["Compartments"])
+        func mesh(_ values: [String: String]) throws -> Set<[String]> { Self.triangles(try Self.download("Vase bin", values).xml) }
+        // A bin of 3 units has no tabs: its tab style and funnels are not listed and not used
+        let short = [units: "3", compartments: "1"]
+        let plain = try mesh(short)
+        #expect(try mesh(short.merging([tab: VaseTabStyle.broken.parameterString, funnel: "false"]) { $1 }) == plain)
+        // The default bin's compartments are too narrow for funnels
+        let base = try mesh([:])
+        #expect(!base.isEmpty)
+        #expect(try mesh([funnel: "false"]) == base)
+        // Listed controls do change it: the tab style of the default bin, the funnels of one compartment
+        #expect(try mesh([tab: VaseTabStyle.none.parameterString]) != base)
+        #expect(try mesh([compartments: "1", funnel: "false"]) != (try mesh([compartments: "1"])))
     }
 
     @Test func `choices list the options in order with their display names`() throws {
@@ -211,18 +308,34 @@ import GridfinityTestSupport
         for (label, p) in all { #expect((p.type == "choice") == (p.options != nil), "\(label)") }
     }
 
+    @Test func `the bottom layers description states the floor limit`() throws {
+        let description = try #require(Self.parameterDescriptions()["Bottom layers"])
+        #expect(description.contains("The floor is at most 5 mm thick, so thick layers allow fewer: layer height 0.6 mm allows 8."))
+    }
+
+    @Test func `the bottom layers follow the floor limit`() throws {
+        let keys = try Self.keys()
+        let line = try #require(keys["Line width"]), layer = try #require(keys["Layer height"])
+        let bottom = try #require(keys["Bottom layers"])
+        // The description reports the bottom layers the parts get
+        let thick = try Self.catalog(values: [line: "0.6", layer: "0.6", bottom: "10"])
+        #expect(thick.description?.contains("layer height 0.6 mm, 8 bottom layers, no top layers") == true)
+        let (lo, hi, _) = try Self.download("Vase base", [line: "0.6", layer: "0.6", bottom: "10"])
+        #expect(abs(lo[2]) < 1e-6 && abs(hi[2] - (5 + 8 * 0.6)) < 1e-6, "\(lo[2]) to \(hi[2])")
+    }
+
     @Test func `the compartments description states the limits`() throws {
         let description = try #require(Self.parameterDescriptions()["Compartments"])
         #expect(description.contains("at most \(VaseLimits.compartmentsPerCell) per grid cell"))
         #expect(description.contains("at most \(VaseLimits.maxSlabs) such blocks"))
-        // The example is the tallest, widest bin at the thinnest layer (Task 17: 5 compartments)
+        // The example is the tallest, widest bin at the thinnest layer: 4 compartments
         var input = VaseInput.defaults
         input.gridX = VaseLimits.gridSize.upperBound
         input.unitsHeight = VaseLimits.unitsHeight.upperBound
         input.layer = VaseLimits.layer.lowerBound
         input.compartments = VaseLimits.compartments.upperBound
-        #expect(input.configuration.compartments == 5)
-        #expect(description.contains("tall bins with thin layers allow fewer compartments: 12 units at layer 0.1 mm allows 5."))
+        #expect(input.configuration.compartments == 4)
+        #expect(description.contains("tall bins with thin layers allow fewer compartments: 12 units at layer 0.1 mm allows 4."))
     }
 
     @Test func `defaults, ranges, steps, units and types come from the model library`() throws {

@@ -20,12 +20,17 @@ struct VaseValidationTests {
         low.gridZ = 2; low.compartments = 1; low.tabAngle = 30
         #expect(low.validated() == low)
         var high = VaseConfiguration()
-        high.nozzle = 1.0; high.layer = 0.6; high.bottomLayers = 10; high.gridX = 6; high.gridY = 6
+        high.nozzle = 1.0; high.layer = 0.6; high.bottomLayers = 8; high.gridX = 6; high.gridY = 6
         high.gridZ = 12; high.compartments = 12; high.tabAngle = 50
         #expect(high.validated() == high)
+        // The most bottom layers, with the thickest layer that allows them
+        var floor = high
+        floor.layer = 0.5; floor.bottomLayers = 10
+        #expect(floor.validated() == floor)
     }
 
     @Test func `the limits`() {
+        #expect(VaseLimits.maxFloor == 5)
         #expect(VaseLimits.nozzle == 0.25...1.0)
         #expect(VaseLimits.layer == 0.1...0.6)
         #expect(VaseLimits.bottomLayers == 0...10)
@@ -34,11 +39,11 @@ struct VaseValidationTests {
         #expect(VaseLimits.compartments == 1...12)
         #expect(VaseLimits.compartmentsPerCell == 3)
         #expect(VaseLimits.tabAngle == 30.0...50.0)
-        #expect(VaseLimits.maxSlabs == 3500)
+        #expect(VaseLimits.maxSlabs == 3000)
     }
 
-    @Test func `the millimeter height ranges describe the same bins as the units range`() {
-        // Each end of a millimeter range gives the bin height of the matching end in units.
+    @Test func `the millimeter height ranges and the bins they describe`() {
+        // With the lip, each end of a millimeter range gives the bin height of the matching end in units.
         for (mode, range) in [(HeightMode.internalMillimeters, VaseLimits.internalHeight),
                               (.externalMillimeters, VaseLimits.externalHeight)] {
             for (units, mm) in [(VaseLimits.unitsHeight.lowerBound, range.lowerBound),
@@ -53,6 +58,20 @@ struct VaseValidationTests {
         #expect(abs(VaseLimits.internalHeight.upperBound - 76.8) <= 1e-9)
         #expect(abs(VaseLimits.externalHeight.lowerBound - 17.8) <= 1e-9)
         #expect(abs(VaseLimits.externalHeight.upperBound - 87.8) <= 1e-9)
+        // Without the lip Overall height subtracts no allowance: storage heights of 12.8 to 82.8 mm,
+        // and 86 mm with the snap, against 9 to 79 mm in units
+        func lipless(_ mm: Double, snap: Bool = false) -> Double {
+            var c = VaseConfiguration(); c.heightMode = .externalMillimeters; c.gridZ = mm; c.lip = false; c.snapHeight = snap
+            return VaseGeometry(c.validated()).height
+        }
+        #expect(abs(lipless(VaseLimits.externalHeight.lowerBound) - 12.8) <= 1e-9)
+        #expect(abs(lipless(VaseLimits.externalHeight.upperBound) - 82.8) <= 1e-9)
+        #expect(abs(lipless(VaseLimits.externalHeight.upperBound, snap: true) - 86) <= 1e-9)
+        var units = VaseConfiguration()
+        units.gridZ = VaseLimits.unitsHeight.lowerBound
+        #expect(VaseGeometry(units).height == 9)
+        units.gridZ = VaseLimits.unitsHeight.upperBound
+        #expect(VaseGeometry(units).height == 79)
     }
 
     @Test func `nozzle and layer are clamped`() {
@@ -84,6 +103,41 @@ struct VaseValidationTests {
         #expect(c.validated().bottomLayers == 0)
         c.bottomLayers = 20
         #expect(c.validated().bottomLayers == 10)
+    }
+
+    @Test func `the floor is at most h_base thick`() {
+        #expect(VaseLimits.maxFloor == 5)
+        #expect(VaseLimits.maxFloor == Dimensions.standard.hBase)
+        func bottomLayers(layer: Double, _ n: Int, nozzle: Double = 0.6) -> Int {
+            var c = VaseConfiguration()
+            c.nozzle = nozzle; c.layer = layer; c.bottomLayers = n
+            return c.validated().bottomLayers
+        }
+        // 10 layers of 0.6 or 0.55 mm would make a 6 or 5.5 mm floor
+        #expect(bottomLayers(layer: 0.6, 10) == 8)
+        #expect(bottomLayers(layer: 0.6, 9) == 8)
+        #expect(bottomLayers(layer: 0.6, 8) == 8)
+        #expect(bottomLayers(layer: 0.55, 10) == 9)
+        #expect(bottomLayers(layer: 0.5, 10) == 10)
+        #expect(bottomLayers(layer: 0.35, 10) == 10)
+        #expect(bottomLayers(layer: 0.6, 0) == 0)
+        // The layer is limited by the line width first: 0.5 mm lines allow 10 layers of 0.5 mm
+        #expect(bottomLayers(layer: 0.6, 10, nozzle: 0.5) == 10)
+        #expect(bottomLayers(layer: 0.6, 10, nozzle: 1.0) == 8)
+        // Every validated configuration keeps the floor within the limit, with the most layers it allows
+        for li in 0...100 {
+            for n in -1...12 {
+                var c = VaseConfiguration()
+                c.nozzle = 1.0; c.layer = 0.1 + Double(li) * 0.005; c.bottomLayers = n
+                let v = c.validated()
+                #expect(VaseGeometry(v).dBottom <= VaseLimits.maxFloor, "layer \(c.layer), \(n) layers")
+                let requested = min(max(n, 0), VaseLimits.bottomLayers.upperBound)
+                #expect(v.bottomLayers <= requested, "layer \(c.layer), \(n) layers: \(v.bottomLayers)")
+                if v.bottomLayers < requested {
+                    #expect(Double(v.bottomLayers + 1) * v.layer > VaseLimits.maxFloor, "layer \(c.layer), \(n) layers: \(v.bottomLayers)")
+                }
+            }
+        }
     }
 
     @Test func `grid sizes are clamped`() {
@@ -135,26 +189,28 @@ struct VaseValidationTests {
     @Test func `tall bins with thin layers get fewer compartments`() {
         func validated(units: Double, layer: Double, compartments: Int) -> VaseConfiguration {
             var c = VaseConfiguration()
-            c.gridX = 6; c.gridY = 6; c.gridZ = units; c.nozzle = 0.25; c.layer = layer
+            c.gridX = 6; c.gridY = 6; c.gridZ = units; c.nozzle = max(layer, 0.25); c.layer = layer
             c.compartments = compartments
             return c.validated()
         }
         func slabs(_ c: VaseConfiguration) -> Int { VaseGeometry(c).slabIndices.count * (c.compartments - 1) }
-        // 12 units at layer 0.1: 786 slabs per divider, so four dividers (3144 slabs) and five
-        // compartments; six would be 3930.
+        // 12 units at layer 0.1: 786 slabs per divider, so three dividers (2358 slabs) and four
+        // compartments; five would be 3144.
         let tall = validated(units: 12, layer: 0.1, compartments: 12)
-        #expect(tall.compartments == 5)
-        #expect(slabs(tall) == 3144)
-        // 7.5 units at layer 0.115: 409 per divider, eight dividers (3272 slabs).
-        #expect(validated(units: 7.5, layer: 0.115, compartments: 12).compartments == 9)
-        // 9 units at layer 0.115: 500 per divider, exactly the cap with seven dividers.
+        #expect(tall.compartments == 4)
+        #expect(slabs(tall) == 2358)
+        // 7.5 units at layer 0.115: 409 per divider, seven dividers (2863 slabs).
+        #expect(validated(units: 7.5, layer: 0.115, compartments: 12).compartments == 8)
+        // 9 units at layer 0.115: 500 per divider, exactly the cap with six dividers.
         let full = validated(units: 9, layer: 0.115, compartments: 12)
-        #expect(full.compartments == 8)
-        #expect(slabs(full) == 3500)
-        // 6 units at layer 0.115: 318 per divider, all eleven dividers fit (3498 slabs).
-        let just = validated(units: 6, layer: 0.115, compartments: 12)
+        #expect(full.compartments == 7)
+        #expect(slabs(full) == 3000)
+        // 5.25 units at layer 0.115: 272 per divider, all eleven dividers fit (2992 slabs); at
+        // 6 units (318 per divider) nine fit.
+        let just = validated(units: 5.25, layer: 0.115, compartments: 12)
         #expect(just.compartments == 12)
-        #expect(slabs(just) == 3498)
+        #expect(slabs(just) == 2992)
+        #expect(validated(units: 6, layer: 0.115, compartments: 12).compartments == 10)
         // The cap only lowers: fewer compartments than it allows are kept, and so are the
         // thicker layers of the default nozzle.
         #expect(validated(units: 12, layer: 0.1, compartments: 4).compartments == 4)
@@ -227,6 +283,7 @@ struct VaseValidationTests {
         #expect(d.dWall2 - 2 * v.nozzle - 2 * d.dClear > 0, "pinch corner cut: \(label)")
         #expect(g.height - 1.2 - d.dWall2 + g.innerWall > 0, "inner wall height: \(label)")
         #expect(g.height > g.dBottom + v.layer, "floor: \(label)")
+        #expect(g.dBottom <= d.hBase, "base floor: \(label)")
     }
 
     @Test func `every validated configuration is geometrically sound`() {

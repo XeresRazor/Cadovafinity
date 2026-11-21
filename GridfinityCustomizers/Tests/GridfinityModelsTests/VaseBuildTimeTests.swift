@@ -9,7 +9,9 @@ import Cadova
 /// imports compile in release).
 /// Production geometry (Cadova's default segmentation), a fresh evaluation per run, bounds and
 /// volume measured so the whole tree is built; wall time from `ContinuousClock` and the
-/// process's CPU time over all threads.
+/// process's CPU time over all threads. Each run also times the download on its own: a fresh
+/// `ModelFileGenerator` build of the part, as the page names and colors it, written to 3MF data
+/// in memory, with the triangle count and the 3MF size.
 struct VaseBuildTimeTests {
     struct Case: Sendable {
         var label: String
@@ -66,6 +68,18 @@ struct VaseBuildTimeTests {
         noFloor.bottomLayers = 0
         var thickFloor = bin(g, g, units: u, compartments: n, nozzle: nMin, layer: lo)
         thickFloor.bottomLayers = VaseLimits.bottomLayers.upperBound
+        // The slowest download measured end to end: 5 compartments in an internal height of
+        // 72.8 mm (the most slabs at layer 0.1 under the cap)
+        var inside = VaseConfiguration()
+        inside.gridX = g; inside.gridY = g; inside.heightMode = .internalMillimeters; inside.gridZ = 72.8
+        inside.compartments = n; inside.nozzle = nMin; inside.layer = lo; inside.tabStyle = .broken
+        // The tallest bin: Overall height without the lip, snapped up to 86 mm
+        var lipless = inside
+        lipless.heightMode = .externalMillimeters; lipless.gridZ = VaseLimits.externalHeight.upperBound
+        lipless.lip = false; lipless.pinch = false; lipless.snapHeight = true
+        var thickBase = bin(1, 1, units: 6, compartments: 1, nozzle: nMax, layer: 0.6)
+        thickBase.bottomLayers = VaseLimits.bottomLayers.upperBound
+        thickBase = thickBase.validated()
         let gu = "\(g)x\(g)x\(Int(u))"
         return [
             Case(label: "1x1x6, 2 compartments (default)", configuration: VaseConfiguration()),
@@ -82,6 +96,9 @@ struct VaseBuildTimeTests {
             Case(label: "\(gu), \(n) compartments, layer \(lo), nozzle \(nMax)", configuration: bin(g, g, units: u, compartments: n, nozzle: nMax, layer: lo)),
             Case(label: "\(gu), \(n) compartments, layer \(lo), no floor", configuration: noFloor),
             Case(label: "\(gu), \(n) compartments, layer \(lo), 10 bottom layers", configuration: thickFloor),
+            Case(label: "\(g)x\(g), internal height 72.8 mm, \(n) compartments, layer \(lo), broken", configuration: inside.validated()),
+            Case(label: "\(g)x\(g), overall height \(VaseLimits.externalHeight.upperBound) mm, no lip, snap, \(n) compartments, layer \(lo), broken",
+                 configuration: lipless.validated()),
             Case(label: "\(gu), \(n) compartments, layer 0.35", configuration: bin(g, g, units: u, compartments: n)),
             Case(label: "\(gu), \(n) compartments, layer 0.6, nozzle \(nMax)", configuration: bin(g, g, units: u, compartments: n, nozzle: nMax, layer: 0.6)),
             Case(label: "most slabs: " + describe(mostSlabs(tab: .continuous)), configuration: mostSlabs(tab: .continuous)),
@@ -95,6 +112,8 @@ struct VaseBuildTimeTests {
             Case(label: "base", configuration: VaseConfiguration(), base: true),
             Case(label: "base, line 0.25", configuration: bin(1, 1, units: 6, compartments: 1, nozzle: 0.25, layer: 0.1), base: true),
             Case(label: "base, line \(nMax)", configuration: bin(1, 1, units: 6, compartments: 1, nozzle: nMax, layer: 0.6), base: true),
+            Case(label: "base, line \(nMax), layer 0.6, \(VaseLimits.bottomLayers.upperBound) bottom layers requested (\(thickBase.bottomLayers) built)",
+                 configuration: thickBase, base: true),
         ]
     }
 
@@ -125,7 +144,12 @@ struct VaseBuildTimeTests {
         Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
     }
 
-    func run(_ c: Case) async throws -> (wall: Double, cpu: Double, volume: Double, bounds: BoundingBox3D?) {
+    struct Result {
+        var wall: Double, cpu: Double, volume: Double, bounds: BoundingBox3D?
+        var exportWall: Double, exportCPU: Double, triangles: Int, bytes: Int
+    }
+
+    func run(_ c: Case) async throws -> Result {
         let design = VaseDesign(c.configuration)
         let g = c.base ? design.placedBase() : design.placedBin()
         var volume = 0.0
@@ -137,7 +161,21 @@ struct VaseBuildTimeTests {
                 return (b, await evaluator.measurements(of: g).volume)
             }
         }
-        return (Self.seconds(wall), Self.cpuSeconds() - cpuStart, volume, bounds)
+        let cpu = Self.cpuSeconds() - cpuStart
+        // The download: build and 3MF export, as the page's model does it
+        var triangles = 0, bytes = 0
+        let name = c.base ? "Vase base" : "Vase bin"
+        let exportStart = Self.cpuSeconds()
+        let exportWall = try await ContinuousClock().measure {
+            let file = try await ModelFileGenerator.build(named: name, options: .format3D(.threeMF)) {
+                g.inPart(name: name, color: VaseInput.defaults.color)
+            }
+            bytes = try await file.data().count
+        }
+        let exportCPU = Self.cpuSeconds() - exportStart
+        triangles = try await ModelFileGenerator.evaluate { await $0.measurements(of: g).triangleCount }
+        return Result(wall: Self.seconds(wall), cpu: cpu, volume: volume, bounds: bounds,
+                      exportWall: Self.seconds(exportWall), exportCPU: exportCPU, triangles: triangles, bytes: bytes)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GRIDFINITY_BENCH"] == "1"))
@@ -145,7 +183,7 @@ struct VaseBuildTimeTests {
         let runs = Int(ProcessInfo.processInfo.environment["GRIDFINITY_RUNS"] ?? "3") ?? 3
         let only = ProcessInfo.processInfo.environment["GRIDFINITY_EXTRA_ONLY"] == "1"
         for c in (only ? [] : Self.cases) + Self.extraCases {
-            var results: [(wall: Double, cpu: Double, volume: Double, bounds: BoundingBox3D?)] = []
+            var results: [Result] = []
             for _ in 0..<runs {
                 let r = try await run(c)
                 results.append(r)
@@ -154,9 +192,13 @@ struct VaseBuildTimeTests {
             let wall = results.map(\.wall).sorted()[results.count / 2]
             let cpu = results.map(\.cpu).sorted()[results.count / 2]
             let slabs = c.base ? 0 : Self.slabs(c.configuration)
+            let exportWall = results.map(\.exportWall).sorted()[results.count / 2]
+            let exportCPU = results.map(\.exportCPU).sorted()[results.count / 2]
             let all = results.map { String(format: "%.2f/%.2f", $0.wall, $0.cpu) }.joined(separator: " ")
+            let exports = results.map { String(format: "%.2f/%.2f", $0.exportWall, $0.exportCPU) }.joined(separator: " ")
             let b = results.last?.bounds.map { "\($0.minimum) \($0.maximum)" } ?? "empty"
-            print("BENCH | \(c.label) | built with \(c.configuration.compartments) compartments | slabs \(slabs) | wall \(String(format: "%.2f", wall)) s | cpu \(String(format: "%.2f", cpu)) s | runs \(all) | volume \(String(format: "%.1f", results.last?.volume ?? 0)) | bounds \(b)")
+            let size = String(format: "%.2f", Double(results.last?.bytes ?? 0) / 1e6)
+            print("BENCH | \(c.label) | built with \(c.configuration.compartments) compartments | slabs \(slabs) | wall \(String(format: "%.2f", wall)) s | cpu \(String(format: "%.2f", cpu)) s | runs \(all) | download wall \(String(format: "%.2f", exportWall)) s | download cpu \(String(format: "%.2f", exportCPU)) s | download runs \(exports) | triangles \(results.last?.triangles ?? 0) | 3mf \(size) MB | volume \(String(format: "%.1f", results.last?.volume ?? 0)) | bounds \(b)")
         }
     }
 }

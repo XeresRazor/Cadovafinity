@@ -134,8 +134,8 @@ struct VaseInputTests {
         #expect(c.gridX == 6 && c.gridY == 1)
         #expect(c.gridZ == 12)
         // 12 units at layer 0.1 over 10 bottom layers: 779 slabs per divider, so the slab cap
-        // allows four dividers.
-        #expect(c.compartments == 5)
+        // allows three dividers.
+        #expect(c.compartments == 4)
         #expect(c == c.validated())
 
         i = VaseInput()

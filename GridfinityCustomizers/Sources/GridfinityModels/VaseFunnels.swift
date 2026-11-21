@@ -42,9 +42,13 @@ extension VaseGeometry {
             .intersecting { blockTab(-c.nozzle * 2.0.squareRoot() / 2) }
     }
 
-    /// The gates of lines 122, 136 and 331: funnels need room (`me > 6`), the toggle, more than
-    /// 3 in `gridz` (the raw value, as the original) and tabs.
-    var funnelsActive: Bool { me > 6 && c.funnel && c.gridZ > 3 && tabStyle != .none }
+    /// Whether the bin gets funnels with the toggle on, the gates of lines 122, 136 and 331
+    /// without it: funnels need room (`me > 6`), more than 3 in `gridz` (the raw value, as the
+    /// original) and tabs (the tab style the bin gets, not None).
+    public var funnelsPossible: Bool { me > 6 && c.gridZ > 3 && tabStyle != .none }
+
+    /// Whether the bin gets funnels: `funnelsPossible` and the toggle.
+    var funnelsActive: Bool { funnelsPossible && c.funnel }
 
     /// The funnel count of lines 123 and 137.
     var funnelCount: Int { tabStyle == .continuous ? (c.compartments > 1 ? c.compartments : c.gridX) : 1 }

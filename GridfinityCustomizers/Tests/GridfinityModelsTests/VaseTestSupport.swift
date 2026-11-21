@@ -68,6 +68,7 @@ enum VaseReference {
             c.baseStyle = style
         case "a_tab": c.tabAngle = try double()
         case "type": break   // the test chooses the bin or the base
+        case "$fn": break    // the test passes the segment count to expectMatchesReference
         default: throw BadDefine(text: define)
         }
     }

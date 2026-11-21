@@ -142,6 +142,25 @@ SECTIONS["m_divider"] = [(10.325, GAPS_1X), (10.675, GAPS_1X)]
 # The last two slabs: 143 (odd, +Y) at z = 36.625 and 144 (even, -Y) at z = 36.875.
 SECTIONS["m_divider_layer025"] = [(36.625, GAPS_1X), (36.875, GAPS_1X)]
 
+# The pinch and X cutouts (Task 10): block_pinch (lines 230 to 251), profile_x (526 to 539) and
+# block_x (541 to 554). block_x on 5 x 3 cells cuts 15 (all), 4 (corners), 12 (edges) or 6 (auto)
+# cells; style 4 cuts nothing, and OpenSCAD cannot export an empty model, so it has no case.
+VASE_DEFS_CASES.update({
+    "m_pinch": ("pinch", []),
+    "m_pinch_2x1_nozzle04": ("pinch", ["gridx=2", "nozzle=0.4"]),
+    # The corner square (line 248) starts at x = d_wall2 - 2 * nozzle - 2 * d_clear and the
+    # shrunk lip reaches about x = 1.9 - nozzle * sqrt(2), so it cuts only above nozzle 0.76.
+    "m_pinch_nozzle10": ("pinch", ["nozzle=1.0"]),
+    "m_profile_x": ("profile_x", []),
+    "m_profile_x_base": ("profile_x_base", ["nozzle=0.4"]),
+    # At 64 segments the circle has vertices at 0, 90, 180 and 270 degrees, so the minkowski's
+    # straight edges sit at the full radius and it equals a round offset. At 45 segments they
+    # sit at the apothem, which tells the exact minkowski from a round offset.
+    "m_profile_x_fn45": ("profile_x", ["$fn=45"]),
+})
+for n in range(4):
+    VASE_DEFS_CASES[f"m_block_x_{n}"] = ("block_x", ["gridx=5", "gridy=3", f"style_base={n}"])
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -181,6 +200,10 @@ if (case == "funnel_in") { $dh = d_height;
     transform_funnel() block_funnel_inside(); }
 if (case == "divider") { $dh = d_height; block_divider(); }
 if (case == "divider_edgecut") { $dh = d_height; block_divider_edgecut(); }
+if (case == "pinch") { $dh = d_height; block_pinch(); }
+if (case == "profile_x") linear_extrude(1) profile_x();
+if (case == "profile_x_base") linear_extrude(1) profile_x(0.1);
+if (case == "block_x") block_x();
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

@@ -26,6 +26,8 @@ struct VaseImageExport {
             return g.funnelPattern(g.funnelInside())
         }),
         ("m_divider", { VaseGeometry(try VaseReference.configuration("m_divider")).divider() }),
+        ("m_pinch", { VaseGeometry(try VaseReference.configuration("m_pinch")).pinch(cornerSegments: 16) }),
+        ("m_block_x_3", { VaseGeometry(try VaseReference.configuration("m_block_x_3")).cutouts() }),
     ]
 
     @Test(.enabled(if: directory != nil))

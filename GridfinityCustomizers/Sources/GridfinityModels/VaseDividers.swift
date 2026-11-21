@@ -12,6 +12,22 @@ extension VaseGeometry {
             .translated(x: -50, y: -gy * l / 2 + 0.25)
     }
 
+    /// The divider's scoop clearance (lines 290 to 296): `scoopProfile(thickness: nozzle)` with
+    /// each edge moved 0.1 outward (`offset(delta = 0.1)`), its corners computed from the edge
+    /// lines. A clipping offset rounds its result to about 1e-8 mm; at nozzle 0.4 the
+    /// clearance's lower edge lies on the scoop ramp's (0.4 / sqrt(2) + 0.1 * sqrt(2) =
+    /// 0.6 / sqrt(2)), and that rounding left a gap between the plate and the ramp that opened
+    /// every compartment into the next. OpenSCAD's plate joins the ramp.
+    func scoopClearanceProfile(delta e: Double = 0.1) -> any Geometry2D {
+        let s = c.nozzle / 2.0.squareRoot(), r = 2.0.squareRoot()
+        return Polygon([
+            [-e + e * r, -e],
+            [dRamp + e, dRamp + e - e * r],
+            [dRamp + e, dRamp + e + s + e * r],
+            [-e - s - e * r, -e],
+        ])
+    }
+
     /// The length of a divider slab (line 306): from y = 0 to `nozzle` short of the outer face.
     var slabLength: Double { gy * l / 2 - 0.25 - c.nozzle }
 
@@ -54,7 +70,7 @@ extension VaseGeometry {
                     dividerEdgeCut().flipped(along: .y)
                 }
                 // Clearance from the scoop ramp
-                if c.scoop { scooped(offsetDelta(scoopProfile(thickness: c.nozzle), 0.1)) }
+                if c.scoop { scooped(scoopClearanceProfile()) }
             }
         let slabs = Union {
             for k in slabIndices { slab(k) }

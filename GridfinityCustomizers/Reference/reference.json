@@ -1611,6 +1611,144 @@
     ],
     "volume": 4753.274075565368
   },
+  "vase_2x1_div3_broken": {
+    "defines": [
+      "gridx=2",
+      "n_divx=3",
+      "style_tab=1",
+      "nozzle=0.4",
+      "layer=0.2"
+    ],
+    "max": [
+      41.7495,
+      20.7495,
+      40.54791847616434
+    ],
+    "min": [
+      -41.7495,
+      -20.7495,
+      0.0
+    ],
+    "sections": [
+      {
+        "area": 300.7587841558136,
+        "loops": 6,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 35,
+            "length": 0.0,
+            "to": 45
+          },
+          {
+            "at": -19.9,
+            "axis": "x",
+            "from": 10,
+            "length": 0.7899999999999991,
+            "to": 18
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": 10,
+            "length": 0.0,
+            "to": 18
+          }
+        ],
+        "z": 8.7
+      },
+      {
+        "area": 300.98301990107524,
+        "loops": 4,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 35,
+            "length": 0.0,
+            "to": 45
+          },
+          {
+            "at": -19.9,
+            "axis": "x",
+            "from": 10,
+            "length": 0.0,
+            "to": 18
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": 10,
+            "length": 0.7899999999999991,
+            "to": 18
+          }
+        ],
+        "z": 8.9
+      }
+    ],
+    "volume": 14857.174492230455
+  },
+  "vase_2x2_center_nolip": {
+    "defines": [
+      "gridx=2",
+      "gridy=2",
+      "n_divx=1",
+      "style_tab=4",
+      "enable_lip=false"
+    ],
+    "max": [
+      41.7495,
+      41.7495,
+      37.0
+    ],
+    "min": [
+      -41.7495,
+      -41.7495,
+      0.0
+    ],
+    "volume": 20830.2407293519
+  },
+  "vase_3x1_div2_auto": {
+    "defines": [
+      "gridx=3",
+      "n_divx=2",
+      "style_tab=2",
+      "style_base=1"
+    ],
+    "max": [
+      62.7495,
+      20.7495,
+      40.54791847616434
+    ],
+    "min": [
+      -62.7495,
+      -20.7495,
+      0.0
+    ],
+    "volume": 25372.455499228276
+  },
+  "vase_3x1_div2_left_tab36": {
+    "defines": [
+      "gridx=3",
+      "n_divx=2",
+      "style_tab=5",
+      "a_tab=36",
+      "gridz_define=2",
+      "gridz=50"
+    ],
+    "max": [
+      62.7495,
+      20.7495,
+      44.74791847914457
+    ],
+    "min": [
+      -62.7495,
+      -20.7495,
+      0.0
+    ],
+    "volume": 27233.73918826163
+  },
   "vase_default": {
     "defines": [],
     "max": [
@@ -1623,7 +1761,202 @@
       -20.7495,
       0.0
     ],
+    "sections": [
+      {
+        "area": 301.36160401234577,
+        "loops": 5,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 15,
+            "length": 1.2000000029802322,
+            "to": 25
+          },
+          {
+            "at": 2.0,
+            "axis": "x",
+            "from": 15,
+            "length": 1.2000000029802322,
+            "to": 25
+          }
+        ],
+        "z": 1.0505
+      },
+      {
+        "area": 301.36040401236147,
+        "loops": 4,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 15,
+            "length": 0.0,
+            "to": 25
+          },
+          {
+            "at": 2.0,
+            "axis": "x",
+            "from": 15,
+            "length": 1.2000000029802322,
+            "to": 25
+          }
+        ],
+        "z": 1.0515
+      },
+      {
+        "area": 256.50855397960345,
+        "loops": 3,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 15,
+            "length": 0.0,
+            "to": 25
+          },
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 1.1899999999999997,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 0.0,
+            "to": 3
+          }
+        ],
+        "z": 10.325
+      },
+      {
+        "area": 256.83824025085977,
+        "loops": 3,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 15,
+            "length": 0.0,
+            "to": 25
+          },
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 0.0,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 1.1899999999999995,
+            "to": 3
+          }
+        ],
+        "z": 10.675
+      }
+    ],
     "volume": 11912.74078399698
+  },
+  "vase_internal12": {
+    "defines": [
+      "gridz_define=1",
+      "gridz=12"
+    ],
+    "max": [
+      20.7495,
+      20.7495,
+      17.747918479144573
+    ],
+    "min": [
+      -20.7495,
+      -20.7495,
+      -0.1
+    ],
+    "volume": 6239.886156491343
+  },
+  "vase_plain_internal_snap": {
+    "defines": [
+      "enable_scoop_chamfer=false",
+      "enable_funnel=false",
+      "enable_inset=false",
+      "enable_pinch=false",
+      "gridz_define=1",
+      "gridz=30",
+      "enable_zsnap=true",
+      "gridx=2",
+      "n_divx=3"
+    ],
+    "max": [
+      41.7495,
+      20.7495,
+      40.54791847616434
+    ],
+    "min": [
+      -41.7495,
+      -20.7495,
+      0.0
+    ],
+    "volume": 19188.56819156085
+  },
+  "vase_short_bottomless": {
+    "defines": [
+      "gridz=3",
+      "bottom_layer=0",
+      "style_base=4"
+    ],
+    "max": [
+      20.7495,
+      20.7495,
+      19.54791847616434
+    ],
+    "min": [
+      -20.7495,
+      -20.7495,
+      0.35999999999999943
+    ],
+    "sections": [
+      {
+        "area": 0.0,
+        "loops": 0,
+        "probes": [],
+        "z": 0.3
+      },
+      {
+        "area": 308.11402118970227,
+        "loops": 3,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 15,
+            "length": 0.0,
+            "to": 25
+          },
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 1.19,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 0.0,
+            "to": 3
+          }
+        ],
+        "z": 0.4
+      }
+    ],
+    "volume": 5239.179772514797
   },
   "weighted_2x2": {
     "max": [

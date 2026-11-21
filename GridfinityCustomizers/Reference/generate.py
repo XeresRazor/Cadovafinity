@@ -161,6 +161,31 @@ VASE_DEFS_CASES.update({
 for n in range(4):
     VASE_DEFS_CASES[f"m_block_x_{n}"] = ("block_x", ["gridx=5", "gridy=3", f"style_base={n}"])
 
+# The whole bin (Task 11): gridfinityVase (lines 102 to 154), run from the vase file itself.
+VASE_CASES.update({
+    "vase_default": [],
+    "vase_2x1_div3_broken": ["gridx=2", "n_divx=3", "style_tab=1", "nozzle=0.4", "layer=0.2"],
+    "vase_3x1_div2_auto": ["gridx=3", "n_divx=2", "style_tab=2", "style_base=1"],
+    "vase_3x1_div2_left_tab36": ["gridx=3", "n_divx=2", "style_tab=5", "a_tab=36", "gridz_define=2", "gridz=50"],
+    "vase_2x2_center_nolip": ["gridx=2", "gridy=2", "n_divx=1", "style_tab=4", "enable_lip=false"],
+    "vase_plain_internal_snap": ["enable_scoop_chamfer=false", "enable_funnel=false", "enable_inset=false",
+                                 "enable_pinch=false", "gridz_define=1", "gridz=30", "enable_zsnap=true",
+                                 "gridx=2", "n_divx=3"],
+    "vase_short_bottomless": ["gridz=3", "bottom_layer=0", "style_base=4"],
+    "vase_internal12": ["gridz_define=1", "gridz=12"],
+})
+# Heights mid-slab; probes through the magic slice at the +X wall and through both divider
+# clearances.
+SECTIONS["vase_default"] = [
+    (1.0505, SLICE_1X), (1.0515, SLICE_1X),
+    (10.325, [("x", 0.0005, 15, 25), *GAPS_1X]), (10.675, [("x", 0.0005, 15, 25), *GAPS_1X]),
+]
+# nozzle 0.4, layer 0.2, d_bottom 0.6; dividers at x = +-13.917; the +X wall at x = 41.75.
+GAPS_2X_DIV3 = [("x", 0.0005, 35, 45), ("x", -19.9, 10, 18), ("x", 17.854, 10, 18)]
+SECTIONS["vase_2x1_div3_broken"] = [(8.7, GAPS_2X_DIV3), (8.9, GAPS_2X_DIV3)]
+# No floor: everything below layer + 0.01 = 0.36 is cut; the slice starts at d_bottom + 0.001.
+SECTIONS["vase_short_bottomless"] = [(0.3, []), (0.4, [("x", 0.0005, 15, 25), *GAPS_1X])]
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'

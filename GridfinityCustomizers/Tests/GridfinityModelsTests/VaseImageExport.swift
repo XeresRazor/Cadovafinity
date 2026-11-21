@@ -28,6 +28,11 @@ struct VaseImageExport {
         ("m_divider", { VaseGeometry(try VaseReference.configuration("m_divider")).divider() }),
         ("m_pinch", { VaseGeometry(try VaseReference.configuration("m_pinch")).pinch(cornerSegments: 16) }),
         ("m_block_x_3", { VaseGeometry(try VaseReference.configuration("m_block_x_3")).cutouts() }),
+        ("vase_default", { VaseGeometry(try VaseReference.configuration("vase_default")).bin(cornerSegments: 16) }),
+        ("vase_3x1_div2_auto", {
+            VaseGeometry(try VaseReference.configuration("vase_3x1_div2_auto")).bin(cornerSegments: 16)
+        }),
+        ("vase_internal12", { VaseGeometry(try VaseReference.configuration("vase_internal12")).bin(cornerSegments: 16) }),
     ]
 
     @Test(.enabled(if: directory != nil))

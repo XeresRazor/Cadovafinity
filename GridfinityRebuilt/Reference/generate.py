@@ -23,7 +23,10 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "hole_style1", "hole_style2", "hole_style3", "hole_style2_off", "hole_refined",
          "base_1x1_style0", "base_2x1_style1", "base_2x2_style2", "base_1x1_style3", "base_1x1_style4",
          "base_2x2_corners", "base_2x2_baseplate", "base_1_5x1_half", "base_1x1_offset_neg",
-         "spike_sphere", "spike_scoop", "spike_tab", "spike_cut3d", "spike_tab_raw"]
+         "spike_sphere", "spike_scoop", "spike_tab", "spike_cut3d", "spike_tab_raw",
+         "profile_cutter_scoop", "profile_cutter_short", "profile_cutter_noscoop", "profile_cutter_half",
+         "profile_tab", "profile_tab_lip", "transform_main_40",
+         "transform_tab_left", "transform_tab_center", "transform_tab_right"]
 
 # Cases that reuse a scad case with extra OpenSCAD defines. A later -D overrides the file's
 # own assignment, and derived values such as d_magic (computed in standard.scad from d_wall)
@@ -34,6 +37,8 @@ VARIANTS = {
     "block_bottom_2x1_dw16": ("block_bottom_2x1", ["d_wall=1.6"]),
     "cut_move_marker_dw16": ("cut_move_marker", ["d_wall=1.6"]),
     "init_2x1x3_dw16": ("init_2x1x3", ["d_wall=1.6"]),
+    # The scoop circle with 45 fragments, not a multiple of 4.
+    "profile_cutter_fn45": ("profile_cutter_scoop", ["$fn=45"]),
 }
 CASES += list(VARIANTS)
 

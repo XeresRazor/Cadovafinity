@@ -105,6 +105,16 @@ else if (case == "spike_tab_raw") {
         offset(delta = r_f2) polygon([[0, 34.8], [15.85, 34.8], [0, 34.8 - 15.85 * tan(36)]]);
     }
 }
+else if (case == "profile_cutter_scoop")    { $dh = 37; linear_extrude(1) profile_cutter(34.8, 79.95, 1); }
+else if (case == "profile_cutter_short")    { $dh = 37; linear_extrude(1) profile_cutter(34.8, 19.7, 1); }
+else if (case == "profile_cutter_noscoop")  { $dh = 37; linear_extrude(1) profile_cutter(34.8, 40, 0); }
+else if (case == "profile_cutter_half")     { $dh = 37; linear_extrude(1) profile_cutter(34.8, 40, 0.5); }
+else if (case == "profile_tab")             { linear_extrude(1) profile_cutter_tab(34.8, d_tabh, a_tab); }
+else if (case == "profile_tab_lip")         { linear_extrude(1) profile_cutter_tab(34.8, d_wall2-d_wall+1.2, 45); }
+else if (case == "transform_main_40")       { transform_main(40) square([10, 5]); }
+else if (case == "transform_tab_left")      { transform_tab(-1, 81.6, d_wall2-d_wall-d_clear) square([10, 5]); }
+else if (case == "transform_tab_center")    { transform_tab(0, 81.6, 0) square([10, 5]); }
+else if (case == "transform_tab_right")     { transform_tab(1, 81.6, 0) square([10, 5]); }
 // CASES: later tasks append `else if (case == "...") { ... }` blocks above this line.
 
 // The outline used by the fillet spike: like profile_cutter, three small squares and a scoop arc.

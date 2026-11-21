@@ -45,6 +45,12 @@ public struct Dimensions: Sendable {
     public var hHole = 2.4
     /// Slit depth, the printer layer height (`h_slit`).
     public var hSlit = 0.2
+    /// Height of a tab along the Y axis, measured from the inner wall (`d_tabh`).
+    public var dTabh = 15.85
+    /// Maximum width of a tab (`d_tabw`).
+    public var dTabw = 42.0
+    /// Angle of a tab in degrees (`a_tab`).
+    public var aTab = 36.0
 
     public init() {}
 

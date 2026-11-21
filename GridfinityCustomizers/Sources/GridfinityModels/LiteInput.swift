@@ -4,7 +4,10 @@ import GridfinityRebuilt
 /// The ranges the lite bin page offers. `validated()` keeps every configuration inside them. The
 /// maxima come from the build-time benchmark in docs/superpowers/notes/2026-11-21-lite-build-times.md
 /// (release build, CPU time as the guide to a single-threaded browser build; the rule is under 5 s
-/// of native CPU time for every configuration in range, at most 4.3 s for the slowest).
+/// of native CPU time for every configuration in range, at most 4.3 s for the slowest). The
+/// limits are provisional: native CPU time stands in for the browser, which is not yet timed.
+/// The slowest in range, 3.5 x 3.5 x 12 with 4 x 4 compartments, slit holes and a 5 mm floor,
+/// takes 4.4 to 4.7 s CPU to build and 4.8 to 4.9 s to download (0.6 s wall).
 ///
 /// An OpenSCAD sweep of the ranges' corners on the patched copy of gridfinity-rebuilt-lite.scad
 /// (404 configurations: 1 to 4 compartments per cell on both axes under every tab style, half
@@ -12,8 +15,12 @@ import GridfinityRebuilt
 /// floor against every hole style, only corners and base division 2) gives one shell in every
 /// case: no closed pocket and no loose piece.
 public struct LiteLimits: Sendable {
-    /// Grid cells per axis, in steps of half a cell. 6 x 6 (252 mm) is about the largest common bed.
-    public static let gridSize = 0.5...6.0
+    /// Grid cells per axis, in steps of half a cell. The size is limited by time: each foot is built
+    /// twice (the base and the shrunken core), so the cost follows the number of feet, and a half
+    /// cell grid has two feet per cell along that axis. 3.5 x 3.5 (49 feet) is the slowest size in
+    /// range; 4.5 x 4.5 (81 feet) with 4 x 4 compartments, slit holes and a 5 mm floor takes 6.9 s
+    /// CPU to download.
+    public static let gridSize = 0.5...4.0
     public static let gridStep = 0.5
     /// As the standard bin: a 1 unit bin has a 2 mm storage height under the 2.2 mm floor, so its
     /// cutters are inverted; the shortest bin is 2 units (9 mm). The millimeter ranges give the same
@@ -34,16 +41,21 @@ public struct LiteLimits: Sendable {
     /// Compartments per axis (divx, divy), at least 1 (Q8) and at most `compartmentsPerCell` per
     /// grid cell (Q28: 5 x 5 in one cell leaves closed pockets). The lite file has no scoop, so a
     /// tab across the compartment closes no pocket at any count up to 4 per cell (Q35): there is no
-    /// lower cap along Y.
-    public static let compartments = 1...8
+    /// lower cap along Y. The maximum is limited by time: the bin and the tall bin each build the
+    /// filleted cutters: 8 x 8 takes over 5 s CPU on every grid from 2.5 x 2.5 up (5.2 s on 3 x 3),
+    /// and 5 x 5 on the slowest grid 5.3 s to download.
+    public static let compartments = 1...4
     public static let compartmentsPerCell = 4
     /// The floor under the hollow (bottom_layer), in mm. Under 0.3935 mm the shrunken foot's own
     /// bottom is the floor, and from 5.25 mm the hollow starts at the slab and part B refills it
     /// (Q32), so every value in this range changes the part.
     public static let bottomThickness = 0.4...5.0
     public static let bottomThicknessStep = 0.1
-    /// The largest base division (feet per grid cell per axis); the page offers Auto, 1 and 2.
-    public static let baseDivision = BaseDivision.two
+    /// The largest base division (feet per grid cell per axis); the page offers Auto and 1
+    /// (`LiteBaseDivision`). Base division 2 quadruples the feet, which are built twice: 4 x 4 with
+    /// 4 x 4 compartments, slit holes and a 5 mm floor takes 5.5 s CPU to download. Half cell grids
+    /// still have two feet per cell along the half cell axis with Auto, as in the original.
+    public static let baseDivision = BaseDivision.one
 }
 
 private func clamp<T: Comparable>(_ value: T, _ range: ClosedRange<T>) -> T {
@@ -110,8 +122,8 @@ public struct LiteInput: Sendable, Equatable {
     public var tabStyle: TabStyle = .auto
     public var holeStyle: LiteHoleStyle = .none
     public var onlyCorners = false
-    public var baseDivisionX: BinBaseDivision = .auto
-    public var baseDivisionY: BinBaseDivision = .auto
+    public var baseDivisionX: LiteBaseDivision = .auto
+    public var baseDivisionY: LiteBaseDivision = .auto
     public var bottomThickness = 1.0
     /// The color of the part (OpenSCAD's tomato). It does not change the geometry.
     public var color = Color(hex: "#FF6347")
@@ -140,6 +152,28 @@ public struct LiteInput: Sendable, Equatable {
         c.baseDivisionY = baseDivisionY.division
         c.bottomThickness = bottomThickness
         return c.validated()
+    }
+}
+
+/// The page's base division (`div_base_x`, `div_base_y`): the choices of `BaseDivision` up to
+/// `LiteLimits.baseDivision`, raw value for raw value the same.
+public enum LiteBaseDivision: Int, CaseIterable, Sendable {
+    case auto = 0, one
+
+    public var division: BaseDivision {
+        switch self {
+        case .auto: .auto
+        case .one: .one
+        }
+    }
+}
+
+extension LiteBaseDivision: ParameterChoice {
+    public var displayName: String {
+        switch self {
+        case .auto: "Auto"
+        case .one: "1"
+        }
     }
 }
 

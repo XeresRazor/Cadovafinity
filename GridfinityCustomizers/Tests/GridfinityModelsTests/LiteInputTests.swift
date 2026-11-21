@@ -49,15 +49,17 @@ struct LiteInputTests {
     @Test func `every field reaches the configuration`() {
         var i = LiteInput()
         i.gridX = 2.5; i.gridY = 1.5; i.unitsHeight = 9; i.snapHeight = true; i.lipStyle = .removedKeepHeight
-        i.compartmentsX = 7; i.compartmentsY = 5; i.tabStyle = .right
+        i.compartmentsX = 4; i.compartmentsY = 3; i.tabStyle = .right
         i.holeStyle = .magnetAndScrewSlit; i.onlyCorners = true
-        i.baseDivisionX = .two; i.baseDivisionY = .one; i.bottomThickness = 2.3
+        i.baseDivisionX = .one; i.baseDivisionY = .auto; i.bottomThickness = 2.3
         let c = i.configuration
         #expect(c.gridX == 2.5 && c.gridY == 1.5 && c.gridZ == 9 && c.heightMode == .units)
         #expect(c.snapHeight && c.lipStyle == .removedKeepHeight && c.lipStyleShapesWall)
-        #expect(c.compartmentsX == 7 && c.compartmentsY == 5 && c.tabStyle == .right)
+        #expect(c.compartmentsX == 4 && c.compartmentsY == 3 && c.tabStyle == .right)
         #expect(c.holeStyle == .magnetAndScrewSlit && c.onlyCorners)
-        #expect(c.baseDivisionX == .two && c.baseDivisionY == .one)
+        #expect(c.baseDivisionX == .one && c.baseDivisionY == .auto)
+        i.baseDivisionX = .auto; i.baseDivisionY = .one
+        #expect(i.configuration.baseDivisionX == .auto && i.configuration.baseDivisionY == .one)
         #expect(c.bottomThickness == 2.3)
         i.lipStyle = .removed
         #expect(i.configuration.lipStyle == .removed)
@@ -80,6 +82,16 @@ struct LiteInputTests {
             #expect(standard[s]?.rawValue == s.rawValue, "\(s)")
             #expect(s.displayName == standard[s]?.displayName, "\(s)")
         }
+    }
+
+    @Test func `base division choices are Auto and 1, the same raw values as BaseDivision`() {
+        #expect(LiteBaseDivision.allCases.map(\.rawValue) == [0, 1])
+        for d in LiteBaseDivision.allCases { #expect(d.division.rawValue == d.rawValue, "\(d)") }
+        #expect(LiteBaseDivision.allCases.last?.division == LiteLimits.baseDivision)
+        #expect(LiteBaseDivision.allCases.map(\.displayName) == ["Auto", "1"])
+        let strings = LiteBaseDivision.allCases.map(\.parameterString)
+        #expect(strings.count == Set(strings).count)
+        for d in LiteBaseDivision.allCases { #expect(LiteBaseDivision(parameterString: d.parameterString) == d) }
     }
 
     @Test func `hole style choices have unique raw values and display names`() {

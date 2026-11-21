@@ -41,7 +41,7 @@ public struct LiteDesign: Sendable {
 
     /// The tall cut the page uses, chosen by the benchmark
     /// (docs/superpowers/notes/2026-11-21-lite-build-times.md).
-    public static let productionTallCut = LiteTallCut.cutters
+    public static let productionTallCut = LiteTallCut.prism
 
     /// The height range of the prism tall cut: from under the core's lowest floor (0.3935) to above
     /// the slab's top (`2 * h_base + d_clear`), inside the tall cutters' straight part (from -7.2).

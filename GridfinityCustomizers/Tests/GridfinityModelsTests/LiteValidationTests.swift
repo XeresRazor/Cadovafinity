@@ -16,17 +16,17 @@ private func same(_ a: LiteConfiguration, _ b: LiteConfiguration) -> Bool {
 struct LiteValidationTests {
     static func largest() -> LiteConfiguration {
         var c = LiteConfiguration()
-        c.gridX = 6; c.gridY = 6; c.gridZ = 12
-        c.compartmentsX = 8; c.compartmentsY = 8; c.tabStyle = .left
+        c.gridX = 4; c.gridY = 4; c.gridZ = 12
+        c.compartmentsX = 4; c.compartmentsY = 4; c.tabStyle = .left
         c.holeStyle = .magnetAndScrewSlit; c.onlyCorners = true
-        c.baseDivisionX = .two; c.baseDivisionY = .two; c.bottomThickness = 0.4; c.snapHeight = true
+        c.baseDivisionX = .one; c.baseDivisionY = .one; c.bottomThickness = 0.4; c.snapHeight = true
         return c
     }
 
     static func millimeterBin() -> LiteConfiguration {
         var c = LiteConfiguration()
         c.gridX = 2.5; c.gridY = 1.5; c.gridZ = 40; c.heightMode = .internalMillimeters
-        c.compartmentsX = 7; c.compartmentsY = 6; c.tabStyle = .full
+        c.compartmentsX = 4; c.compartmentsY = 3; c.tabStyle = .full
         c.holeStyle = .magnet; c.lipStyle = .removedKeepHeight; c.bottomThickness = 5
         return c
     }
@@ -74,7 +74,7 @@ struct LiteValidationTests {
     }
 
     @Test func `grid sizes are clamped and rounded to half cells`() {
-        for (input, expected) in [(-2.0, 0.5), (0.2, 0.5), (1.3, 1.5), (1.2, 1.0), (6.0, 6.0), (6.2, 6.0), (7.0, 6.0)] {
+        for (input, expected) in [(-2.0, 0.5), (0.2, 0.5), (1.3, 1.5), (1.2, 1.0), (3.5, 3.5), (4.0, 4.0), (4.2, 4.0), (4.5, 4.0), (6.0, 4.0)] {
             var c = LiteConfiguration(); c.gridX = input
             #expect(c.validated().gridX == expected, "x \(input)")
             c = LiteConfiguration(); c.gridY = input
@@ -116,25 +116,29 @@ struct LiteValidationTests {
         }
     }
 
-    @Test func `compartments are at least one and at most four per cell`() {
+    @Test func `compartments are between one and four, at most four per cell`() {
         var c = LiteConfiguration()
         c.compartmentsX = 0; c.compartmentsY = 13
-        #expect(c.validated().compartmentsX == 1 && c.validated().compartmentsY == 8)
+        #expect(c.validated().compartmentsX == 1 && c.validated().compartmentsY == 4)
         c.compartmentsX = -5; c.compartmentsY = 0
         #expect(c.validated().compartmentsX == 1 && c.validated().compartmentsY == 1)
         c.gridX = 0.5; c.compartmentsX = 4
         #expect(c.validated().compartmentsX == 2)
+        c.compartmentsX = 3
+        #expect(c.validated().compartmentsX == 2)
         c.gridX = 1; c.compartmentsX = 5
         #expect(c.validated().compartmentsX == 4)
-        c.gridX = 1.5; c.compartmentsX = 7
-        #expect(c.validated().compartmentsX == 6)
-        c.gridX = 6; c.compartmentsX = 8
-        #expect(c.validated().compartmentsX == 8)
-        c.compartmentsX = 9
-        #expect(c.validated().compartmentsX == 8)
+        c.gridX = 1.5; c.compartmentsX = 5
+        #expect(c.validated().compartmentsX == 4)
+        c.gridX = 4; c.compartmentsX = 4
+        #expect(c.validated().compartmentsX == 4)
+        c.compartmentsX = 5
+        #expect(c.validated().compartmentsX == 4)
+        c.compartmentsX = 3
+        #expect(c.validated().compartmentsX == 3)
         // The Y axis follows its own cell count.
-        c = LiteConfiguration(); c.gridX = 6; c.gridY = 0.5; c.compartmentsX = 8; c.compartmentsY = 3
-        #expect(c.validated().compartmentsX == 8 && c.validated().compartmentsY == 2)
+        c = LiteConfiguration(); c.gridX = 4; c.gridY = 0.5; c.compartmentsX = 4; c.compartmentsY = 3
+        #expect(c.validated().compartmentsX == 4 && c.validated().compartmentsY == 2)
         c.gridY = 1; c.compartmentsY = 5
         #expect(c.validated().compartmentsY == 4)
     }
@@ -167,12 +171,14 @@ struct LiteValidationTests {
         }
     }
 
-    @Test func `base division above two becomes two`() {
+    @Test func `base division above one becomes one`() {
         var c = LiteConfiguration(); c.baseDivisionX = .four; c.baseDivisionY = .three
-        #expect(c.validated().baseDivisionX == .two && c.validated().baseDivisionY == .two)
-        c.baseDivisionX = .three; c.baseDivisionY = .four
-        #expect(c.validated().baseDivisionX == .two && c.validated().baseDivisionY == .two)
-        for d in [BaseDivision.auto, .one, .two] {
+        #expect(c.validated().baseDivisionX == .one && c.validated().baseDivisionY == .one)
+        c.baseDivisionX = .two; c.baseDivisionY = .four
+        #expect(c.validated().baseDivisionX == .one && c.validated().baseDivisionY == .one)
+        c.baseDivisionX = .auto; c.baseDivisionY = .two
+        #expect(c.validated().baseDivisionX == .auto && c.validated().baseDivisionY == .one)
+        for d in [BaseDivision.auto, .one] {
             c.baseDivisionX = d; c.baseDivisionY = d
             #expect(c.validated().baseDivisionX == d && c.validated().baseDivisionY == d, "\(d)")
         }

@@ -185,7 +185,7 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
 
 A port of `gridfinity-rebuilt-lite.scad`. The lite bin is the standard bin with hollow feet: the
 feet are shells 0.95 mm thick above a floor, so the compartments reach down into them, with a
-boss of the same thickness around each hole. It uses less plastic and prints faster than the
+boss around each hole. It uses less plastic and prints faster than the
 standard bin, and has no scoop. The page has one model, "Lite bin", made of one part named "Lite
 bin". The bin stands on its feet at z = 0, centered on the origin in X and Y. The page's
 description reports the resulting bin, for example "Bin: 3 x 3 cells, 125.5 x 125.5 x 45.55 mm"
@@ -201,15 +201,15 @@ and every range from `LiteLimits`. A control is listed only when the build reads
 | Grid width | always | 0.5 to 4 cells, step 0.5 | 3 | `gridx` |
 | Grid depth | always | 0.5 to 4 cells, step 0.5 | 3 | `gridy` |
 | Height style | always | 7 mm units, Internal height, Overall height | 7 mm units | `gridz_define` |
-| Snap to 7 mm | Internal height, Overall height | on, off | off | `enable_zsnap` |
 | Lip style | always | Regular lip, No lip, No lip (same height) | Regular lip | `style_lip` |
+| Snap to 7 mm | Internal height, Overall height; 7 mm units with No lip (same height) | on, off | off | `enable_zsnap` |
 | Compartments X | always | 1 to 4, at most 4 per grid cell | 2 | `divx` |
-| Compartments Y | always | 1 to 4, at most 4 per grid cell | 2 | `divy` |
-| Tab style | bin 21 mm or taller | Full, Auto, Left, Center, Right, None | Auto | `style_tab` |
+| Compartments Y | always | 1 to 4, at most 4 per grid cell; at most 2 per cell under center tabs on compartments over 53.2 mm wide | 2 | `divy` |
+| Tab style | bin 21 mm or taller, or 2 or more rows of compartments, 2 or more per cell along Y | Full, Auto, Left, Center, Right, None | Auto | `style_tab` |
 | Holes | always | None, Magnet, Magnet and screw, Magnet and screw (printable slit) | None | `style_hole` |
-| Only corners | Magnet, Magnet and screw, Magnet and screw (printable slit) | on, off | off | `only_corners` |
-| Base division X | always | Auto, 1 | Auto | `div_base_x` |
-| Base division Y | always | Auto, 1 | Auto | `div_base_y` |
+| Only corners | Magnet, Magnet and screw, Magnet and screw (printable slit), on any grid but 1 x 1 | on, off | off | `only_corners` |
+| Base division X | a width that ends in a half cell | Auto, 1 | Auto | `div_base_x` |
+| Base division Y | a depth that ends in a half cell | Auto, 1 | Auto | `div_base_y` |
 | Bottom thickness | always | 0.4 to 5 mm, step 0.1 | 1 | `bottom_layer` |
 | Color | always | any color | #FF6347 (tomato) | |
 
@@ -219,23 +219,53 @@ step 1, default 42; 17.548 mm and up without the lip). 34.8 mm inside and 42 mm 
 same bin as 6 units. The lip stands above the Overall height by 3.55 mm. The storage heights
 are those of the standard bin's page (see "The bin page").
 
-The Holes control puts holes under the feet, each inside a boss. Feet smaller than a grid cell
-(Auto base division on a grid size that ends in a half cell) get holes only with Only corners.
-Bottom thickness is the floor under the hollow: a value below 0.4 mm gives the same floor as 0.4
-(the shrunken foot's own bottom), and above 5.25 mm the hollow's refill changes the part, so the
-range keeps every value meaningful.
+Snap to 7 mm rounds the height up to a multiple of 7 mm. In 7 mm units the height is already one,
+except with No lip (same height), which adds the lip's 3.548 mm, so Snap is listed there and
+nowhere else in units (`LiteDesign.snapChangesHeight`). It follows Lip style on the page.
+
+Auto base division puts one foot per cell on a whole number of cells, as 1 does, so each Base
+division control is listed only along a grid size that ends in a half cell, where Auto splits each
+cell in two (`LiteDesign.baseDivisionXChangesPart`). Only corners moves the holes to the bin's four
+outer corners. On a 1 x 1 bin those are the foot's own holes, so it is not listed there
+(`LiteDesign.onlyCornersChangesPart`).
+
+The Holes control puts holes under the feet, each inside a boss: the hollow leaves 0.95 mm, the
+foot's wall, beside each hole and 1.9 mm over a magnet hole, but over a screw hole (Magnet and
+screw, with or without the slit) only the 0.25 mm between the foot's top at z = 5 and the hollow's
+slab at 5.25, as in the original. Feet smaller than a grid cell (Auto base division on a grid size
+that ends in a half cell) get holes only with Only corners: each hole sits 13 mm from its foot's
+center, outside a half-cell foot, so on such a grid Holes changes nothing until Only corners is on
+or the base division is 1 (Q4; `lite_1_5x1x3_holes*`).
+
+Bottom thickness is the floor under the hollow. Every value up to 0.3935 mm (the shrunken foot's
+own bottom) gives the same part and 0.4 a different one, so the range starts at 0.4; above 5.25 mm
+the hollow's refill changes the part, so it stops at 5 and every value in range is meaningful.
 
 ### How the hollow is built
 
 The original subtracts the whole tall bin (`height(20, 0)`, 135 mm, with the compartments) from
 the shrunken feet. Inside the interior footprint and in the height range of the feet, that bin is
 solid except for its cutters, so the port builds each cutter set once and intersects the feet with
-the tall bin's cutters instead of subtracting the tall bin (Q33). The production tall cut is
-`LiteTallCut.prism`: in that range the tall cutters are their straight middle section, an
-extrusion of the compartment rectangle plus the shadow of OpenSCAD's sphere (verified against the
-original at the same segmentation), which builds faster than the full cutters (4.89 s against
-5.21 s of CPU time for the slowest download). The part below the hollow, between z = 5 and 7.4,
-is built as in the original (Q34). The literal subtraction exists only in a test.
+the tall bin's cutters instead of subtracting the tall bin (Q33). The part below the hollow,
+between z = 5 and 7.4, is built as in the original (Q34). The literal subtraction exists only in a
+test.
+
+The production tall cut depends on the compartments (`LiteDesign.productionTallCut`). Each tall
+cutter is a main piece and, under tabs, a piece behind the tab whose profile is the compartment's
+depth less the tab's cut. When that piece is shorter than `2 r_f2 + 0.1`, its rounded hull leans
+past the compartment's front face, into the divider, inside the feet's height range. Where no
+piece leans that far (`LiteDesign.tallCuttersAreMainPieces`: compartments at least 19.9 mm deep
+with more than one row, 12.13 mm with one, any depth without tabs), the tall cutters are their
+main piece's straight section there, and the page builds `LiteTallCut.prism`, an extrusion of the
+compartment rectangle plus the shadow of OpenSCAD's sphere. It is the same solid and builds faster
+(4.89 s against 5.21 s of CPU time for the slowest download). In range the shallower compartments
+are those in 2 or more rows with 2 or more per cell along Y (19.5 mm deep and less); they take
+`LiteTallCut.cutters`, the full tall cutters, so the hollow is the original's there too
+(`lite_1x1x12_div4x4`, `lite_4x1x6_div1x4_tab3`, `lite_1x1x6_div4x4_full`, `lite_1x1x6_div1x2`
+and `lite_1_5x0_5x2_div1x2_tab{0,5}`; `.prism` gives 0.1 to 15 percent more volume on such bins). Because the tab pieces shape the hollow, the
+tab style changes such a bin even under 21 mm, where it has no tabs, so Tab style is listed for it
+(`LiteDesign.tabStyleChangesPart`). The slowest of these bins (3.5 x 1.5 x 12 units, 4 x 4
+compartments, slit holes, 5 mm floor) takes 3.6 s to download.
 
 ### Limits
 
@@ -249,7 +279,9 @@ memory-growth risk are in `docs/superpowers/notes/2026-11-21-lite-build-times.md
   shrunken core), and a half cell grid has two feet per cell along that axis with Auto. The
   slowest size in range is 3.5 x 3.5 (49 feet); 4.5 x 4.5 takes 6.9 s to download.
 - Compartments: 1 to 4 per axis, at most 4 per grid cell. 8 x 8 takes over 5 s on every grid from
-  2.5 x 2.5 up, and 5 x 5 takes 5.3 s on the slowest grid.
+  2.5 x 2.5 up, and 5 x 5 takes 5.3 s on the slowest grid. Under center tabs on compartments over
+  53.2 mm wide, more than one row of compartments is kept at least 18.7 mm deep (2 per cell along
+  Y), so the bin is one piece (see the differences below).
 - Base division: Auto and 1. Base division 2 quadruples the feet and takes 5.5 s on 4 x 4.
   `LiteLimits.baseDivision` is `.one`, and `validated()` lowers larger values to it; the design
   builds them, as the original does.
@@ -258,10 +290,12 @@ memory-growth risk are in `docs/superpowers/notes/2026-11-21-lite-build-times.md
 
 The slowest bin in range (3.5 x 3.5 x 12 units, 4 x 4 compartments, slit holes, 5 mm floor) takes
 4.4 to 4.7 s of CPU time to build and 4.8 to 4.9 s for the download with its 3MF (0.4 to 0.6 s of
-wall time), 2 to 4 percent under the rule. Native memory peaks at 717 MB for it (188k triangles,
-a 2.5 MB 3MF), against 265 MB and 59k triangles for the default bin. Memory also grows by about
-115 MB with each download in one process, which a page that rebuilds on every change could notice
-in a browser.
+wall time) on a quiet machine, 2 to 4 percent under the rule; under a load average of 12 to 16 the
+same bin and its neighbors (every tab and lip style, both height extremes, Only corners) take 5.0
+to 5.3 s. Native memory peaks at 717 MB for it (188k triangles, a 2.5 MB 3MF), against 265 MB and
+59k triangles for the default bin. Memory also grows by about 115 MB with each download in one
+process: a 32-bit WebAssembly heap (4 GB at most) would fill after about 30 downloads of the
+slowest bin, which a page that rebuilds on every change could reach.
 
 ### Differences from the original
 
@@ -280,12 +314,23 @@ in a browser.
   plain magnet holes.
 - At most 4 compartments per grid cell, since in narrower compartments the original replaces a
   cutter piece by a bare sphere that notches the floor (Q28). The lite bin has no scoop, so a tab
-  across the compartment closes no pocket and there is no lower limit along Y under tabs (Q35).
+  across the compartment closes no pocket (Q35).
+- Center tabs on compartments over 53.2 mm wide keep more than one row of compartments at least
+  18.7 mm deep, which allows 2 per grid cell along Y (Q35). In shallower rows the original's
+  cutter behind the tab leans through the divider in front of it and the cutter beside the tab
+  opens the divider too, so the tab and the divider under it come loose: 3 x 1 x 6 with 2 x 3
+  compartments has two loose tabs and two divider slivers, 1.5 x 1.5 x 12 with 1 x 4 three loose
+  tabs. Auto tabs are center tabs except in the first column and, with the lip, the last, so the
+  same limit applies to Auto with three columns, or two without the lip. The limit,
+  `LiteDesign.centerTabMinimumDepth` (`v_cut_tab + 2 r_f2 + 0.1 - d_div`), is the depth where
+  that lean stops reaching through the 1.2 mm divider; `validated()` lowers Compartments Y until
+  it holds. Left, Right and Full tabs and narrower compartments leave every count whole.
 - Sub-divided feet (half cells with Auto) get holes only with Only corners, since each hole sits
   at a fixed distance from a sub-foot's center, which falls outside the smaller foot (Q4).
 - The Overall height does not include the lip: a regular lip stands 3.55 mm above it, as in the
   original (Q25).
-- Bins under 21 mm tall have no tabs in the original, so Tab style is not listed for them (Q26).
+- Bins under 21 mm tall have no tabs in the original (Q26), so Tab style is listed for them only
+  where the tall bin's tab pieces shape the hollow (see "How the hollow is built").
 - The page builds at Cadova's default segmentation (2 degrees, 0.15 mm), finer than the file's
   `$fa = 8`, `$fs = 0.25`. Only the fillet sphere keeps OpenSCAD's 45 segments
   (`LiteDesign.productionFillets`).
@@ -295,8 +340,16 @@ in a browser.
 
 - Subtracting the tall bin as the original does: the same part, with the tall bin built as a full
   bin a second time.
-- `LiteTallCut.cutters`, the full tall cutters, as the production tall cut: the same part, and
-  5.21 s of CPU time to download the slowest case against 4.89 s for `.prism`.
+- `LiteTallCut.cutters`, the full tall cutters, as the production tall cut for every bin: the same
+  part, and 5.21 s of CPU time to download the slowest case against 4.89 s for `.prism`.
+- `LiteTallCut.prism` for every bin: faster, but on compartments under 19.9 mm deep it leaves the
+  divider webs in the hollow that the original's tab pieces cut away, so the page would not build
+  the original's part there.
+- A height-dependent limit for center tabs: at 3 units some 3 per cell configurations stay whole,
+  and the depth that stays whole rises with the height toward 18.7 mm. One limit for every height
+  is simpler to state and costs only those few configurations.
+- Turning center tabs into full tabs on shallow compartments instead of lowering the count: it
+  keeps the count but changes the part's tabs, while the limit keeps the chosen tab.
 - The standard bin's limits (grid 6, compartments 8, base division 2): up to 11.65 s of CPU time
   to download and 1.8 GB of memory.
 - Limits that keep the slowest case at or under 4.3 s, the standard bin's margin: for example grid
@@ -465,7 +518,7 @@ thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf
 bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). `swift run gridfinity-vase`
 writes `Models/Vase bin.3mf` and `Models/Vase base.3mf` for the default bin and base. `swift run gridfinity-lite`
 writes `Models/Lite bin.3mf` for the default lite bin (3 x 3 cells, 2 x 2 compartments, 125.505 x
-125.505 x 45.5476 mm). The package has 287 tests in 36 suites, all passing, with 3 known issues, all
+125.505 x 45.5476 mm). The package has 302 tests in 36 suites, all passing, with 3 known issues, all
 in the lite bin's `lite_1x1x6_div5x5` case, which is out of range (5 compartments in a cell).
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable
@@ -474,8 +527,10 @@ in the lite bin's `lite_1x1x6_div5x5` case, which is out of range (5 compartment
 their defaults, ranges and order, the page text, and the downloaded 3MF. `BinCatalogTests.swift`
 does the same for `gridfinity-bin`: the controls for each interior, height style and hole style,
 the choices, defaults, ranges and units, and the downloaded 3MF. `LiteCatalogTests.swift` does
-the same for `gridfinity-lite`: the controls for each height style and hole style, the choices
-(no refined holes), defaults, ranges and steps, the description, and the downloaded 3MF. `swift test` does not build the
+the same for `gridfinity-lite`: the controls for each height style, lip style, hole style and
+grid size (Snap to 7 mm, Tab style, Only corners and the base divisions are listed only where
+they change the part), the choices (no refined holes), defaults, ranges and steps, the
+description, and the downloaded 3MF. `swift test` does not build the
 executables, so run `swift build` before `swift test` after changing a `main.swift`.
 
 The benchmark tests (`BuildTimeTests.swift` for the baseplate, `BinBuildTimeTests.swift` for the

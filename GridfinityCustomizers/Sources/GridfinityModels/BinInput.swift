@@ -1,13 +1,19 @@
 import Cadova
 import GridfinityRebuilt
 
-/// The ranges the bin page offers. `validated()` keeps every configuration inside them.
+/// The ranges the bin page offers. `validated()` keeps every configuration inside them. The maxima
+/// come from the build-time benchmark in docs/superpowers/notes/2026-11-21-bin-build-times.md
+/// (release build, Apple M4 Max, CPU time as the guide to a single-threaded browser build; the rule
+/// is under 5 s of native CPU time for every configuration in range).
 public struct BinLimits: Sendable {
     /// Grid cells per axis, in steps of half a cell. 6 x 6 (252 mm) is about the largest common bed.
+    /// The size is not limited by time: 6.5 x 6.5 with the slowest interior takes 4.6 s CPU.
     public static let gridSize = 0.5...6.0
     public static let gridStep = 0.5
     /// A 1 unit bin has a 2 mm storage height, under the 2.2 mm floor, so its cutters are inverted.
-    /// The shortest bin is 2 units (storage height 9 mm).
+    /// The shortest bin is 2 units (storage height 9 mm). The height hardly changes the build time
+    /// (13 units takes 4.2 s CPU in the slowest case, 12 units 4.3 s), so 12 units (84 mm) is a
+    /// size choice, not a time limit.
     public static let unitsHeight = 2.0...12.0
     /// The millimeter ranges give the same storage heights, 9 to 79 mm: internal = storage - 2.2,
     /// overall (to the wall top, without the lip) = storage + 5.
@@ -25,15 +31,25 @@ public struct BinLimits: Sendable {
     }
 
     /// Compartments per axis (divx, divy); at most `compartmentsPerCell` per grid cell (Q28).
-    public static let compartments = 1...12
+    /// The slowest bin in range, 6x6x12 with 8 x 8 compartments without tabs and base division 2,
+    /// takes 4.3 s CPU (0.38 s wall); 9 x 9 takes 4.7 s and 10 x 10 5.2 s. 8 keeps a margin for
+    /// the browser, which builds on one thread and slower than native.
+    public static let compartments = 1...8
     public static let compartmentsPerCell = 4
     public static let scoop = 0.0...1.0
+    /// Cylinders per axis (cdivx, cdivy). 12 x 12 on a 6x6x12 bin with base division 2 takes at
+    /// most 3.5 s CPU (along Y); 13 x 13 takes 2.6 s (vertical), so the count is not time-bound.
     public static let cylinders = 1...12
     public static let cylinderDiameter = 1.0...40.0
     public static let cylinderHeight = 0.5...80.0
     public static let cylinderDepth = 0.0...80.0
     /// The page's control; validated() also keeps it under the storage height.
     public static let internalBlockHeight = 0.0...80.0
+    /// The largest base division (feet per grid cell per axis). Every foot is a separate solid:
+    /// a 6x6 bin with base division 4 (576 feet) takes 4.4 s CPU solid and 10.1 s with 12 x 12
+    /// compartments, and base division 3 (324 feet) still takes 5.9 s with 8 x 8 compartments.
+    /// Base division 2 (144 feet) is in the 4.3 s case above, so the page offers Auto, 1 and 2.
+    public static let baseDivision = BaseDivision.two
 }
 
 private func clamp<T: Comparable>(_ value: T, _ range: ClosedRange<T>) -> T {
@@ -48,7 +64,8 @@ public extension BinConfiguration {
     /// is raised by `h_lip` and every bin keeps a storage height of at least 9 mm. Compartments are
     /// limited to four per grid cell (Q28), the scoop to 0...1 (Q19). The internal block height
     /// applies only to a solid bin (Q3) and stays under its storage height. Only corners is kept
-    /// only for hole styles 1 to 3 (Q6, Q22).
+    /// only for hole styles 1 to 3 (Q6, Q22). A base division above `BinLimits.baseDivision` is
+    /// lowered to it.
     func validated() -> BinConfiguration {
         var c = self
         let step = BinLimits.gridStep
@@ -77,6 +94,9 @@ public extension BinConfiguration {
         } else {
             c.internalHeight = 0
         }
+
+        if c.baseDivisionX.rawValue > BinLimits.baseDivision.rawValue { c.baseDivisionX = BinLimits.baseDivision }
+        if c.baseDivisionY.rawValue > BinLimits.baseDivision.rawValue { c.baseDivisionY = BinLimits.baseDivision }
 
         switch c.holeStyle {
         case .magnet, .magnetAndScrew, .magnetAndScrewSlit: break
@@ -118,6 +138,20 @@ public enum BinLipStyle: Int, CaseIterable, Sendable {
     }
 }
 
+/// The page's base division (`div_base_x`, `div_base_y`): the choices of `BaseDivision` up to
+/// `BinLimits.baseDivision`, raw value for raw value the same.
+public enum BinBaseDivision: Int, CaseIterable, Sendable {
+    case auto = 0, one, two
+
+    public var division: BaseDivision {
+        switch self {
+        case .auto: .auto
+        case .one: .one
+        case .two: .two
+        }
+    }
+}
+
 /// The plain values the bin page collects. The defaults are chosen for the page: a 3x2x6 bin
 /// with one compartment, where the original's defaults (0 compartments) give a solid bin (Q1).
 public struct BinInput: Sendable, Equatable {
@@ -147,8 +181,8 @@ public struct BinInput: Sendable, Equatable {
     public var internalBlockHeight = 0.0
     public var holeStyle: BinHoleStyle = .refined
     public var onlyCorners = false
-    public var baseDivisionX: BaseDivision = .auto
-    public var baseDivisionY: BaseDivision = .auto
+    public var baseDivisionX: BinBaseDivision = .auto
+    public var baseDivisionY: BinBaseDivision = .auto
     /// The color of the part named "Bin" (OpenSCAD's tomato). It does not change the geometry.
     public var color = Color(hex: "#FF6347")
 
@@ -181,8 +215,8 @@ public struct BinInput: Sendable, Equatable {
         c.internalHeight = internalBlockHeight
         c.holeStyle = holeStyle
         c.onlyCorners = onlyCorners
-        c.baseDivisionX = baseDivisionX
-        c.baseDivisionY = baseDivisionY
+        c.baseDivisionX = baseDivisionX.division
+        c.baseDivisionY = baseDivisionY.division
         return c.validated()
     }
 }
@@ -232,14 +266,12 @@ extension CylinderOrientation: ParameterChoice {
     }
 }
 
-extension BaseDivision: ParameterChoice {
+extension BinBaseDivision: ParameterChoice {
     public var displayName: String {
         switch self {
         case .auto: "Auto"
         case .one: "1"
         case .two: "2"
-        case .three: "3"
-        case .four: "4"
         }
     }
 }

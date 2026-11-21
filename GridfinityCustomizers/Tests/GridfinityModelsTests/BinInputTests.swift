@@ -47,7 +47,7 @@ struct BinInputTests {
         i.cylindersX = 4; i.cylindersY = 1; i.cylinderDiameter = 12; i.cylinderHeight = 3
         i.cylinderDepth = 2; i.cylinderOrientation = .y
         i.holeStyle = .magnetAndScrewSlit; i.onlyCorners = true
-        i.baseDivisionX = .two; i.baseDivisionY = .three
+        i.baseDivisionX = .two; i.baseDivisionY = .one
         let c = i.configuration
         #expect(c.gridX == 2.5 && c.gridY == 1.5 && c.snapHeight && c.lipStyle == .removedKeepHeight)
         #expect(c.interior == .cylinders)
@@ -55,7 +55,7 @@ struct BinInputTests {
         #expect(c.cylindersX == 4 && c.cylindersY == 1 && c.cylinderDiameter == 12)
         #expect(c.cylinderHeight == 3 && c.cylinderDepth == 2 && c.cylinderOrientation == .y)
         #expect(c.holeStyle == .magnetAndScrewSlit && c.onlyCorners)
-        #expect(c.baseDivisionX == .two && c.baseDivisionY == .three)
+        #expect(c.baseDivisionX == .two && c.baseDivisionY == .one)
         // The internal block height reaches a solid bin.
         i.interior = .solid; i.internalBlockHeight = 12
         #expect(i.configuration.internalHeight == 12)
@@ -76,6 +76,8 @@ struct BinInputTests {
         for (index, s) in BinHeightStyle.allCases.enumerated() { #expect(s.mode.rawValue == index) }
         #expect(BinHeightStyle.allCases.map(\.mode) == [.units, .internalMillimeters, .externalMillimeters])
         #expect(BinLipStyle.allCases.map(\.lipStyle) == [.regular, .removed, .removedKeepHeight])
+        for d in BinBaseDivision.allCases { #expect(d.division.rawValue == d.rawValue) }
+        #expect(BinBaseDivision.allCases.last?.division == BinLimits.baseDivision)
     }
 
     @Test func `choices have unique raw values and display names`() {
@@ -89,7 +91,7 @@ struct BinInputTests {
         check(BinHoleStyle.self, ["None", "Magnet", "Magnet and screw", "Magnet and screw (printable slit)",
                                   "Refined (no glue)"])
         check(CylinderOrientation.self, ["Along X", "Along Y", "Vertical"])
-        check(BaseDivision.self, ["Auto", "1", "2", "3", "4"])
+        check(BinBaseDivision.self, ["Auto", "1", "2"])
         check(BinHeightStyle.self, ["7 mm units", "Internal height", "Overall height"])
         check(BinLipStyle.self, ["Regular lip", "No lip", "No lip (same height)"])
     }

@@ -20,9 +20,10 @@ struct BinValidationTests {
     static func largest() -> BinConfiguration {
         var c = BinConfiguration()
         c.gridX = 6; c.gridY = 6; c.gridZ = 12
-        c.interior = .compartments; c.compartmentsX = 12; c.compartmentsY = 12
+        c.interior = .compartments
+        c.compartmentsX = BinLimits.compartments.upperBound; c.compartmentsY = BinLimits.compartments.upperBound
         c.tabStyle = .left; c.scoop = 0.5; c.holeStyle = .magnetAndScrew; c.onlyCorners = true
-        c.baseDivisionX = .two; c.snapHeight = true
+        c.baseDivisionX = BinLimits.baseDivision; c.baseDivisionY = BinLimits.baseDivision; c.snapHeight = true
         return c
     }
 
@@ -53,6 +54,7 @@ struct BinValidationTests {
         c.gridX = 0.2; c.gridY = 99; c.gridZ = -3; c.compartmentsX = 40; c.compartmentsY = 0
         c.scoop = 7; c.internalHeight = 500; c.onlyCorners = true; c.holeStyle = .refined
         c.cylindersX = 0; c.cylinderDiameter = 100; c.cylinderHeight = -1; c.cylinderDepth = 90
+        c.baseDivisionX = .four; c.baseDivisionY = .three
         return c
     }()])
     func `validated is idempotent`(_ c: BinConfiguration) {
@@ -113,10 +115,10 @@ struct BinValidationTests {
     }
 
     @Test(arguments: [
-        (0, 3.0, 1), (13, 3.0, 12), (4, 0.5, 2), (12, 6.0, 12), (3, 0.5, 2), (2, 0.5, 2), (5, 1.0, 4),
-        (6, 1.5, 6), (7, 1.5, 6), (-3, 2.0, 1),
+        (0, 3.0, 1), (9, 3.0, 8), (4, 0.5, 2), (12, 6.0, 8), (8, 6.0, 8), (8, 2.0, 8), (3, 0.5, 2),
+        (2, 0.5, 2), (5, 1.0, 4), (6, 1.5, 6), (7, 1.5, 6), (-3, 2.0, 1),
     ])
-    func `compartments are clamped to at most four per cell`(_ count: Int, _ grid: Double, _ expected: Int) {
+    func `compartments are clamped to the maximum and four per cell`(_ count: Int, _ grid: Double, _ expected: Int) {
         var c = BinConfiguration()
         c.interior = .compartments
         c.gridX = grid; c.gridY = grid; c.compartmentsX = count; c.compartmentsY = count
@@ -132,6 +134,10 @@ struct BinValidationTests {
         c.gridY = 1.3; c.compartmentsY = 6
         let v = c.validated()
         #expect(v.compartmentsX == 2 && v.compartmentsY == 6)
+    }
+
+    @Test func `the compartment maximum is 8 per axis`() {
+        #expect(BinLimits.compartments == 1...8)
     }
 
     @Test(arguments: [(-0.5, 0.0), (1.5, 1.0), (0.3, 0.3), (0.0, 0.0), (1.0, 1.0)])
@@ -186,6 +192,16 @@ struct BinValidationTests {
         #expect(c.validated().onlyCorners == kept)
         c.onlyCorners = false
         #expect(c.validated().onlyCorners == false)
+    }
+
+    @Test(arguments: BaseDivision.allCases)
+    func `base divisions above 2 are lowered to 2`(_ division: BaseDivision) {
+        #expect(BinLimits.baseDivision == .two)
+        var c = BinConfiguration()
+        c.baseDivisionX = division; c.baseDivisionY = division
+        let v = c.validated()
+        let expected = division.rawValue > 2 ? BaseDivision.two : division
+        #expect(v.baseDivisionX == expected && v.baseDivisionY == expected)
     }
 
     @Test func `the wall flag is kept`() {

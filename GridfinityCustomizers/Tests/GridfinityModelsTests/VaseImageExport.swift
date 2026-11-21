@@ -14,6 +14,9 @@ struct VaseImageExport {
         ("m_shell", { VaseGeometry(try VaseReference.configuration("m_shell")).shell(cornerSegments: 16) }),
         ("m_tab_solids_s2", { VaseGeometry(try VaseReference.configuration("m_tab_solids_s2")).tabSolids() }),
         ("m_tab_cutter_s2", { VaseGeometry(try VaseReference.configuration("m_tab_cutter_s2")).tabCutter() }),
+        ("m_scoop_ramp", { VaseGeometry(try VaseReference.configuration("m_scoop_ramp")).scoopRamp() }),
+        ("m_scoop_wall", { VaseGeometry(try VaseReference.configuration("m_scoop_wall")).scoopWall() }),
+        ("m_inset", { VaseGeometry(try VaseReference.configuration("m_inset")).inset() }),
     ]
 
     @Test(.enabled(if: directory != nil))

@@ -101,6 +101,17 @@ VASE_DEFS_CASES.update({
     "m_block_tab": ("block_tab", ["gridx=2"]),
 })
 
+# The scoop and front inset (Task 7): the scoop ramp of block_vase_base (lines 375 to 383), the
+# scoop wall of gridfinityVase (lines 115 to 120) and block_inset (lines 409 to 437).
+VASE_DEFS_CASES.update({
+    "m_scoop_ramp": ("scoop_ramp", []),
+    # bottom_layer = 0 puts the ramp at z = 0 (Q16); nozzle = 0.4 shows the 0.6 literal (QV2).
+    "m_scoop_ramp_2x2_bottom0": ("scoop_ramp", ["gridx=2", "gridy=2", "bottom_layer=0", "nozzle=0.4", "layer=0.2"]),
+    "m_scoop_wall": ("scoop_wall", ["gridx=2"]),
+    "m_inset": ("inset", []),
+    "m_inset_3x2": ("inset", ["gridx=3", "gridy=2", "gridz=4"]),
+})
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -127,6 +138,10 @@ if (case == "tab_solids") { $dh = d_height;
     translate([shiftauto(i,n_x)*d_edge + shift*d_edge,0,0])
     intersection() { block_vase(); transform_vtab_base(n_st<2?gridx*l_grid/n_x-0.5-r_fo1:d_tabw) profile_tab(); } }
 if (case == "block_tab") { $dh = d_height; block_tab(0.1); }
+if (case == "scoop_ramp") transform_scoop() polygon([[0,0],[d_ramp,d_ramp],[d_ramp,d_ramp+0.6/sqrt(2)],[-0.6/sqrt(2),0]]);
+if (case == "scoop_wall") intersection() { block_vase();
+    translate([0,gridy*l_grid/2-0.25-d_wall2/2,d_height/2+0.1]) cube([gridx*l_grid,d_wall2,d_height-0.2],center=true); }
+if (case == "inset") block_inset();
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

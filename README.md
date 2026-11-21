@@ -4,7 +4,7 @@ A Gridfinity bin with a sliding lid that you can adjust in a web page, built wit
 
 **Web customizer: <https://xeresrazor.github.io/Cadovafinity/bins/lidded/>**
 
-The site root, <https://xeresrazor.github.io/Cadovafinity/>, redirects to that page, so older links keep working. The workflow also publishes two customizers of the `GridfinityCustomizers` package: the baseplate at <https://xeresrazor.github.io/Cadovafinity/baseplate/> and the standard bin at <https://xeresrazor.github.io/Cadovafinity/bins/standard/>, next to the lidded bin at `bins/lidded/` (all paths come from `.github/site-layout.json`).
+The site root, <https://xeresrazor.github.io/Cadovafinity/>, redirects to that page, so older links keep working. The workflow also publishes three customizers of the `GridfinityCustomizers` package: the baseplate at <https://xeresrazor.github.io/Cadovafinity/baseplate/>, the standard bin at <https://xeresrazor.github.io/Cadovafinity/bins/standard/> and the spiral vase bin at <https://xeresrazor.github.io/Cadovafinity/bins/vase/>, next to the lidded bin at `bins/lidded/` (all paths come from `.github/site-layout.json`).
 
 Pick the grid size, height, compartments, finger grips and lid direction, tune the lid fit, watch the 3D preview, and download the bin, the lid or both as 3MF files for your slicer.
 
@@ -23,6 +23,14 @@ The design is a port of smkent's OpenSCAD model "Gridfinity Bins with Lids" to S
   - **Detent interference:** how firmly the bump on the bin catches the lid (default 0.25 mm).
 
 The fit defaults are starting values chosen from measurements of the model, then checked in cross-section. How the lid feels depends on your printer, so expect to adjust them after a test print.
+
+### Spiral vase bin
+
+**Web customizer: <https://xeresrazor.github.io/Cadovafinity/bins/vase/>**
+
+A Gridfinity bin for a slicer's spiral vase mode, with dividers, label tabs, a scoop and a stacking lip, and the base that presses into the X-shaped slots in its floor. The bin is one solid and the slicer prints only its outline: hairline cuts of 0.001 mm in the model make that outline trace double walls and dividers, so the preview cannot show them. The page has two downloads, **Vase bin** and **Vase base** (print one base per slotted cell, separately).
+
+Slicer settings for both parts: spiral vase mode, line width equal to the page's **Line width**, layer height equal to **Layer height**, bottom layers equal to **Bottom layers**, and no top layers. The page's description repeats your values. Grid size is 1 to 6 cells, height 2 to 12 units (or an internal or overall height in mm), and compartments are limited to 3 per cell and to a total number of divider layers, so tall bins with thin layers allow fewer. See the [`GridfinityCustomizers` README](GridfinityCustomizers/README.md) for every control.
 
 ### Baseplate
 
@@ -46,8 +54,8 @@ The standard bin page is a port of `gridfinity-rebuilt-bins.scad`. **Grid width*
 | Folder | Contents |
 |---|---|
 | [`LiddedBin/`](LiddedBin/README.md) | The lidded bin: model library, the `lidded-bin` executable that defines the customizer, and the OpenSCAD reference generator. 120 tests. |
-| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate and the standard bin: the `GridfinityModels` library and the `gridfinity-baseplate` and `gridfinity-bin` executables that define their pages. 117 tests. |
-| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. 103 tests. |
+| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate, the standard bin and the spiral vase bin: the `GridfinityModels` library and the `gridfinity-baseplate`, `gridfinity-bin` and `gridfinity-vase` executables that define their pages. __CUST__ tests. |
+| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. __REB__ tests. |
 | `docs/superpowers/` | Design notes, specs and implementation plans. |
 | `.github/workflows/customizer.yml` | Builds every customizer listed in `.github/site-layout.json` in parallel jobs, assembles one site with `.github/scripts/assemble-site.sh` and publishes it to GitHub Pages on every push to `main`. |
 | `.github/site-layout.json` | The list of customizers: id, package, product and the page's path on the site. |

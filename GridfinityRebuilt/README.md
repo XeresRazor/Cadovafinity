@@ -16,7 +16,7 @@ Ported:
 
 - `Dimensions`: the Gridfinity constants and derived values
 - height math: `HeightMode`, `LipStyle`, `Dimensions.binHeight(_:mode:lip:snap:)`
-- profiles: `baseProfile`, `wallProfile`, `lipelessWallProfile`
+- profiles: `baseProfile`, `wallProfile(height:innerWall:)`, `wallSubProfile(height:innerWall:)`, `lipelessWallProfile`
 - `roundedRectangle2D` and `roundedRectangle`
 - block base, block wall (`sweepRounded`, `blockWall`) and block bottom
 - the base cell: `blockBaseHole`, `refinedHole`, `blockBase`, and `gridfinityBase`
@@ -27,8 +27,12 @@ Ported:
 - `ConvexPolytope`, `minkowskiSum` and `FilletSettings`, the exact fillet construction
 - the helpers `patternLinear` (both overloads), `patternCircular`, `copyMirror`, `roundedSquare` and `clamp`
 
-Not yet ported: the lite bin and the spiral vase modules. The spiral vase customizer is planned.
-The standard bin customizer is in `../GridfinityCustomizers`.
+Not yet ported: the lite bin. The standard bin and spiral vase customizers are in
+`../GridfinityCustomizers`.
+
+`wallProfile` and `wallSubProfile` take an optional `innerWall:`, the wall's width at its foot.
+It defaults to `dWall / 2`, the value of gridfinity-rebuilt-utility.scad; the spiral vase passes
+`nozzle * 2`, as gridfinity-spiral-vase.scad does.
 
 ## Fillets
 
@@ -76,6 +80,16 @@ A second library product for verification code. It imports `Testing`, so add it 
   measures a Cadova geometry and compares volume (default 1e-4 relative), bounds (0.05 mm) and
   symmetric difference against the reference STL (default 0.05 mm^3).
 - `measure`, `compare`, `symmetricDifferenceVolume`, `Metrics`.
+- `measureSection(_:atZ:probes:segments:)`: slices a geometry at a height and returns a
+  `LayerSection` (`z`, `area`, `loops`, `probes`). A `SectionProbe` is a straight line in the
+  section, along X at y = `at` (`axis` "x") or along Y at x = `at` (`axis` "y"), from `from` to
+  `to`; its `length` is how much of the line lies inside the section. The probes are short:
+  their error is about 1.7e-5 relative, so the 1e-3 mm tolerance holds up to about 59 mm.
+- `expectSectionsMatchReference(_:_:references:areaTolerance:areaFloor:probeTolerance:segments:)`:
+  compares the sections recorded for a case with the geometry: area (1e-5 relative, at least
+  1e-4 mm^2), loop count (exact) and probe lengths (1e-3 mm). It sees what volume, bounds and
+  symmetric difference cannot: a 0.001 mm cut between two faces.
+- `ReferenceSet.sections(_:)` reads a case's section entries.
 
 Another package uses it like this:
 
@@ -103,7 +117,19 @@ import GridfinityTestSupport
 Without `references:`, the reference set is resolved from the calling test file, so each package
 uses its own `Reference/` folder. Pass `ReferenceSet.containing()` explicitly to be certain.
 The reference folder must contain `reference.json` (name to `volume`, `min`, `max`) and
-`stl/<name>.stl`. Every target that imports Cadova needs `.interoperabilityMode(.Cxx)`.
+`stl/<name>.stl`, and a case may add a `sections` list, one entry per cut height:
+
+```json
+"sections": [
+  { "z": 0.5, "area": 123.4, "loops": 2,
+    "probes": [ { "axis": "x", "at": 0.0, "from": -20.0, "to": 20.0, "length": 2.4 } ] }
+]
+```
+
+`z` is the height, `area` the section's area in mm^2, `loops` its number of closed loops (outer
+boundaries and holes), and each probe has an `axis` ("x" or "y"), `at`, `from`, `to` and the
+measured `length`. `Reference/generate.py` slices the full-precision OpenSCAD STL to record them.
+Every target that imports Cadova needs `.interoperabilityMode(.Cxx)`.
 
 ## Regenerating references
 
@@ -116,7 +142,7 @@ OpenSCAD is required (`/opt/homebrew/bin/openscad`). The script runs `Reference/
 with `$fn = 64`, writes `Reference/reference.json` and `Reference/stl/<case>.stl`.
 `Reference/stl/` is generated and git-ignored.
 
-The suite has 103 tests, all passing (one is a known issue by design: a test that records that an inverted cube is an invalid mesh).
+The suite has __REB__ tests, all passing (one is a known issue by design: a test that records that an inverted cube is an invalid mesh).
 
 ## Known limits
 

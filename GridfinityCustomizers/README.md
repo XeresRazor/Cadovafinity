@@ -2,13 +2,14 @@
 
 Customizers for the standard Gridfinity components, written in Swift with
 [Cadova](https://github.com/tomasf/Cadova). Each component is meant to be its own web customizer
-page. The baseplate and the standard bin are done; the lite bin and the spiral vase bin are
+page. The baseplate, the standard bin and the spiral vase bin are done; the lite bin is
 planned.
 
 - `GridfinityModels`, the library: the baseplate model (`BaseplateConfiguration`,
   `BaseplateDesign`), the customizer's input with its defaults (`BaseplateInput`) and its ranges
-  (`BaseplateLimits`); and the standard bin's (`BinConfiguration`, `BinDesign`, `BinInput`,
-  `BinLimits`).
+  (`BaseplateLimits`); the standard bin's (`BinConfiguration`, `BinDesign`, `BinInput`,
+  `BinLimits`); and the spiral vase model (`VaseConfiguration`, `VaseGeometry`, `VaseDesign`), its
+  input (`VaseInput`) and its ranges (`VaseLimits`).
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
 - `gridfinity-bin`, the executable: the standard bin customizer page's project.
 - `gridfinity-vase`, the executable: the spiral vase customizer page's project.
@@ -181,13 +182,112 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
   reason to choose a tab style.
 ## The spiral vase page
 
-A port of `gridfinity-spiral-vase.scad`, with two models, "Vase bin" and "Vase base", for a
-slicer's spiral vase mode. The controls table is added with the page itself.
+A port of `gridfinity-spiral-vase.scad`, for a slicer's spiral vase mode. The page has two models,
+each with one part:
+
+- "Vase bin", with the part "Vase bin": the bin. It stands with its lowest point at z = 0, centered
+  on the origin in X and Y. The default bin is 41.499 mm wide in X and Y (x and y from -20.7495 to
+  20.7495) and its highest point is 40.5476 mm above the bed (the lip's rounded top). A bin with
+  0 bottom layers has no floor and is lowered by one layer (plus 0.01 mm) so that it stands on the bed.
+- "Vase base", with the part "Vase base": a one-cell base that presses into the X-shaped slots in
+  the bin's floor. It stands upright with its foot on the bed (z = 0 to 6.05 mm with the defaults:
+  the 5 mm base height plus the bottom layers). Print one base per slotted cell, separately.
+
+Both parts are placed on the bed with their lowest point at z = 0. The bin is one solid. Hairline cuts of 0.001 mm in
+the model (the "magic slices") make the slicer's single outline trace double walls, dividers and
+tabs, so the preview cannot show them. The page keeps them in the 3MF.
+
+Slicer settings, for both parts:
+
+- Spiral vase mode (also called vase mode or spiralize outer contour) on.
+- Line width equal to the page's **Line width**.
+- Layer height equal to the page's **Layer height**.
+- Bottom layers (solid bottom layers) equal to the page's **Bottom layers**.
+- No top layers.
+
+The page's description reports these three values for the current settings. Walls, dividers and
+tabs are two lines wide, and the dividers are built one block per layer, so the model and the
+slicer must agree on the line width and the layer height.
+
+The controls, in the order the bin tab lists them. Every default comes from `VaseInput.defaults`
+and every range from `VaseLimits`. A control is listed only when the build reads it. The first
+three are listed on both tabs; the bin tab lists all but Magnet holes, and the base tab lists only
+Line width, Layer height, Bottom layers, Magnet holes, Base attachment and Color.
+
+| Control | Shown | Range | Default | OpenSCAD |
+|---|---|---|---|---|
+| Line width | both tabs | 0.25 to 1 mm, step 0.05 | 0.6 | `nozzle` |
+| Layer height | both tabs | 0.1 to 0.6 mm, step 0.05, at most the line width | 0.35 | `layer` |
+| Bottom layers | both tabs | 0 to 10 | 3 | `bottom_layer` |
+| Grid width | bin | 1 to 6 cells | 1 | `gridx` |
+| Grid depth | bin | 1 to 6 cells | 1 | `gridy` |
+| Height style | bin | 7 mm units, Internal height, Overall height | 7 mm units | `gridz_define` |
+| Compartments | bin | 1 to 12, at most 3 per grid cell, at most 3500 divider slabs | 2 | `n_divx` |
+| Tab style | bin | Continuous, Broken, Auto, Right, Center, Left, None | Continuous | `style_tab` |
+| Funnels | Tab style is not None | on, off | on | `enable_funnel` |
+| Stacking lip | bin | on, off | on | `enable_lip` |
+| Pinch | Stacking lip on | on, off | on | `enable_pinch` |
+| Scoop | bin | on, off | on | `enable_scoop_chamfer` |
+| Front inset | Scoop on | on, off | on | `enable_inset` |
+| Base attachment | both tabs | All cells, Corners, Edges, Auto, None | All cells | `style_base` |
+| Magnet holes | base | on, off | on | `enable_holes` |
+| Color | both tabs | any color | #FF6347 (tomato) | |
+
+Exactly one height control is listed after Height style, by its value: Height (2 to 12 units,
+step 1, default 6, `gridz`), Internal height (6.8 to 76.8 mm, step 1, default 34.8) or Overall
+height (17.8 to 87.8 mm, step 1, default 45.8). Internal height and Overall height also list Snap
+to 7 mm (on, off, default off, `enable_zsnap`). The three ranges describe the same bins as 2 to 12
+units, and 34.8 mm inside and 45.8 mm overall are the same bin as 6 units. In Overall height the
+lip, 3.8 mm, is part of the height.
+
+### Limits
+
+The ranges keep every bin in them buildable in a browser. The build time of a bin with dividers
+follows the number of divider slabs: one layer-tall block per layer and divider, which is the
+number of layers times the dividers. The page allows at most 3500 slabs, and lowers the number of
+compartments to stay under that. Tall bins with thin layers therefore allow fewer compartments: a
+6 x 6 bin, 12 units tall, at layer height 0.1 mm allows 5 compartments, not 12.
+
+The benchmark (`docs/superpowers/notes/2026-11-21-vase-build-times.md`, release build on an M4
+Max) keeps every bin in range under 5 s of CPU time. The slowest, a 6 x 6 x 12 bin at layer 0.1
+mm with 5 compartments and broken tabs (3144 slabs), takes 4.2 s of CPU time (0.49 s wall time).
+At the cap, shorter bins take 3.7 to 4.0 s. Twelve compartments at layer 0.1 mm would take 8.3 s.
+The cap leaves about 14 to 16 percent under the 5 s rule.
+
+The thinnest margins of the ranges build cleanly. At line width 1.0 the pinch's corner cut keeps 0.346
+mm of wall, and a 1 x 1 bin with three broken tabs has a tab cutter 1.0 mm long. Its geometry matches OpenSCAD
+(`vase_1x1_div3_broken_nozzle10`). With four compartments in a cell a broken tab's cutter would
+have no length left, hence the limit of 3 per cell.
+
+### Differences from the original
+
+- Tabs are dropped when they would reach below the bed. In the original, a low bin in a millimeter
+  height style (an internal height of 12 mm, for example) gets a tab wedge that reaches below z = 0
+  and opens the floor. The port keeps the original's rule that bins of 3 units or less have no tabs
+  and adds this one. Among the whole-file reference cases, only that one differs from the original. The
+  reference harness reproduces the rule in a patched copy of the original (`--check-vase-patch`).
+- The page lists Pinch only with the stacking lip. In the original, the pinch also runs without the lip and nicks
+  the outer top edge of the lipless wall; the page passes `pinch = false` without the lip. The
+  model itself matches the original in both cases.
+- The tab angle (`a_tab`) is fixed at 40 degrees and is not offered.
+- `type` (bin or base) is replaced by the two models, "Vase bin" and "Vase base".
+- The height styles' lip allowance (3.8 mm) is not offered as a control.
+
+### Alternatives considered
+
+- A cap on the compartments alone (12 per bin at every layer height) takes 7.7 to 8.3 s of CPU time
+  for the 6 x 6 x 12 bin at layer 0.1 mm. A cap on the slab count follows the cost, and keeps a
+  limit of 12 compartments where the layers are thicker.
+- A cap of 4000 slabs passes natively, but leaves only 3 to 6 percent under 5 s (4.70 to 4.83 s
+  for the slowest bin), too little for the slower browser build. A cap of 4500 does not pass.
+- Raising the layer minimum or lowering the maximum height or grid: neither sets the time without
+  dividers (6 x 6 x 12 with one compartment at layer 0.1 mm takes 1.1 s), so they would remove bins
+  that build quickly.
 
 ## License and credits
 
 MIT, see `LICENSE`. Original Gridfinity system by Zachary Freedman and Voidstar Lab LLC. The
-baseplate and the standard bin are ports of
+baseplate, the standard bin and the spiral vase bin are ports of
 [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth
 Hodson (MIT). This is a port to Swift and Cadova by David Green. `LICENSE` reproduces
 the licenses of gridfinity-rebuilt-openscad and of Gridfinity.
@@ -205,15 +305,17 @@ swift build
 swift test
 swift run gridfinity-baseplate
 swift run gridfinity-bin
+swift run gridfinity-vase
 ```
 
 `swift run gridfinity-baseplate` writes `Models/Baseplate.3mf` for the default plate (5 x 5 cells,
 thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf` for the default
-bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). The package has 117 tests, all
-passing.
+bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). `swift run gridfinity-vase`
+writes `Models/Vase bin.3mf` and `Models/Vase base.3mf` for the default bin and base. The package
+has __CUST__ tests, all passing.
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable
-(`.build/debug/gridfinity-baseplate`) the way the web customizer does, with
+(`.build/debug/gridfinity-baseplate`, and `gridfinity-vase` in `VaseCatalogTests.swift`) the way the web customizer does, with
 `CADOVA_CUSTOMIZER_REQUEST`, and checks the controls it lists for each plate style and sizing mode,
 their defaults, ranges and order, the page text, and the downloaded 3MF. `BinCatalogTests.swift`
 does the same for `gridfinity-bin`: the controls for each interior, height style and hole style,
@@ -221,28 +323,46 @@ the choices, defaults, ranges and units, and the downloaded 3MF. `swift test` do
 executables, so run `swift build` before `swift test` after changing a `main.swift`.
 
 The benchmark tests (`BuildTimeTests.swift` for the baseplate, `BinBuildTimeTests.swift` for the
-bin) are skipped unless `GRIDFINITY_BENCH=1` is set. The bin's limits come from them: run
+bin, `VaseBuildTimeTests.swift` for the vase) are skipped unless `GRIDFINITY_BENCH=1` is set. The
+limits of the bin and the vase come from them: run
 `GRIDFINITY_BENCH=1 swift test --skip-update -c release -Xswiftc -enable-testing --no-parallel --filter BinBuildTime`
-(see the note named above for the extra variables).
+(or `VaseBuildTime`; see the notes named above for the extra variables).
 
 ## Reference models
 
-The reference harness runs the original OpenSCAD baseplate file (and, for cases named `bins_*`,
-`gridfinity-rebuilt-bins.scad`) and records each case's volume and
-The reference harness runs the original OpenSCAD baseplate file (and also
-`gridfinity-spiral-vase.scad`) and records each case's volume and
-bounding box in `Reference/reference.json`, plus an STL per case. OpenSCAD is required, and the
-original source is expected at `../../Lidded Bins/gridfinity-rebuilt-openscad/` relative to this
-directory.
+The reference harness runs the original OpenSCAD files (`gridfinity-rebuilt-baseplate.scad`, and
+for cases named `bins_*` `gridfinity-rebuilt-bins.scad`, and `gridfinity-spiral-vase.scad`) and
+records each case's volume and bounding box in `Reference/reference.json`, plus an STL per case.
+OpenSCAD is required, and the original source is expected at
+`../../Lidded Bins/gridfinity-rebuilt-openscad/` relative to this directory.
 
 ```
 python3 -I Reference/generate.py            # all cases
 python3 -I Reference/generate.py thin_2x2   # one case
 ```
 
-`Reference/stl` is git-ignored.
+`Reference/stl` is git-ignored. The spiral vase has these additions:
+
+- Whole-file cases (`VASE_CASES`) run the original with `-D` defines. Module cases
+  (`VASE_DEFS_CASES`) run a wrapper written to `Reference/generated/vase-defs.scad`: the original
+  without its top-level model call, with a selector that picks one module.
+- The patched copy: `VASE_PATCHED` cases run a copy of the original with the tab rule of the
+  "Differences" list. `python3 -I Reference/generate.py --check-vase-patch` runs every whole-file
+  case through the original and the patched copy and reports which ones differ.
+- The derived values: the selector `derived` echoes the file's derived variables (heights, tab
+  counts, spacing and so on) for the cases of `DERIVED_CASES`, and the results are committed in
+  `Reference/derived.json`. `VaseDerivedTests` compares `VaseGeometry`'s values with them.
+- The sections: cases listed in `SECTIONS` also record horizontal cross-sections (area, loop count
+  and probe lengths), sliced from the full-precision STL, which
+  `expectSectionsMatchReference` (in `GridfinityTestSupport`) compares with the Swift geometry.
+  The magic slices are visible in them. `python3 -I Reference/generate.py --section STL Z [AXIS AT FROM TO]...`
+  prints one section of any ASCII STL, and `--self-test` checks the section code against a
+  calibration tube.
+- The image export: `GRIDFINITY_IMAGES=<dir> swift test --skip-update --filter VaseImageExport`
+  writes the Swift geometry of the image cases as `<case>-swift.stl`, to be rendered against the
+  OpenSCAD STL with `../LiddedBin/Reference/tools/render_section.py`.
 
 ## Web customizer pages
 
-The repository workflow builds the web customizer pages and publishes them to GitHub Pages. The baseplate page is published at <https://xeresrazor.github.io/Cadovafinity/baseplate/> and the
-standard bin page at <https://xeresrazor.github.io/Cadovafinity/bins/standard/>.
+The repository workflow builds the web customizer pages and publishes them to GitHub Pages. The baseplate page is published at <https://xeresrazor.github.io/Cadovafinity/baseplate/>, the
+standard bin page at <https://xeresrazor.github.io/Cadovafinity/bins/standard/> and the spiral vase page at <https://xeresrazor.github.io/Cadovafinity/bins/vase/>.

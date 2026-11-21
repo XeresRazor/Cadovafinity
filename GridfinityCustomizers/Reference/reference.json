@@ -2055,6 +2055,23 @@
     ],
     "volume": 6239.886156491343
   },
+  "vase_internal12_patched": {
+    "defines": [
+      "gridz_define=1",
+      "gridz=12"
+    ],
+    "max": [
+      20.7495,
+      20.7495,
+      17.747918479144573
+    ],
+    "min": [
+      -20.7495,
+      -20.7495,
+      0.0
+    ],
+    "volume": 6315.554437355554
+  },
   "vase_plain_internal_snap": {
     "defines": [
       "enable_scoop_chamfer=false",

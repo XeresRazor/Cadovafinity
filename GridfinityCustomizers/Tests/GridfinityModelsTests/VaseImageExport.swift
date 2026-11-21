@@ -33,6 +33,10 @@ struct VaseImageExport {
             VaseGeometry(try VaseReference.configuration("vase_3x1_div2_auto")).bin(cornerSegments: 16)
         }),
         ("vase_internal12", { VaseGeometry(try VaseReference.configuration("vase_internal12")).bin(cornerSegments: 16) }),
+        ("vase_internal12_patched", {
+            VaseGeometry(try VaseReference.configuration("vase_internal12_patched", original: false))
+                .bin(cornerSegments: 16)
+        }),
         ("vase_base", { VaseGeometry(try VaseReference.configuration("vase_base")).base() }),
     ]
 

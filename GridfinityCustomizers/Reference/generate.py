@@ -18,7 +18,9 @@ change the solid. With float32 coordinates the slivers collapse to exact duplica
 keeps the solid. Cases in FULL_PRECISION keep the unrounded file instead.
 
 The script also runs gridfinity-spiral-vase.scad directly with -D overrides (VASE_CASES) and
-through a definitions wrapper that removes its top-level model call (VASE_DEFS_CASES).
+through a definitions wrapper that removes its top-level model call (VASE_DEFS_CASES). Cases in
+VASE_PATCHED run a copy with the tab gate of QV1 (vase_patched_scad()); --check-vase-patch runs
+every VASE_CASES case through both files and reports which ones the patch changes.
 
 Cases in SECTIONS also record horizontal cross-sections (area, loop count, probe lengths), sliced
 from the full-precision STL with section(); GridfinityTestSupport's expectSectionsMatchReference
@@ -27,6 +29,7 @@ compares them with the Swift geometry.
 Usage: python3 -I Reference/generate.py [case ...]   (default: all cases)
        python3 -I Reference/generate.py --self-test   (checks section() on calib_tube_slit)
        python3 -I Reference/generate.py --section STL Z [AXIS AT FROM TO]...
+       python3 -I Reference/generate.py --check-vase-patch
 """
 import json
 import struct
@@ -206,6 +209,12 @@ BASE_PROBES = [("x", 0.0005, -25, -15), ("x", 2.0, -25, -15)]
 # z 0.5 is through the X cross on top: profile_x(0.1) against profile_x(0.2) changes its volume
 # by about 0.027 mm^3, under the symmetric difference limit, but its area by 0.026 mm^2.
 SECTIONS["vase_base"] = [(-3.9455, BASE_PROBES), (-3.935, BASE_PROBES), (-2.0, BASE_PROBES), (0.5, [])]
+
+# The tab gate (Task 13, QV1): line 87 of the vase file, patched in vase_patched_scad().
+VASE_GATE = "n_st = gridz <= 3 ? 6 :"
+# QV1: also no tabs when the wedge's lowest point, d_height + 2.1 - 2 * d_tabh * sin(a_tab), is below the bed.
+VASE_GATE_PATCHED = "n_st = (gridz <= 3 || d_height + 2.1 - 2*d_tabh*sin(a_tab) < 0) ? 6 :"
+VASE_PATCHED["vase_internal12_patched"] = ["gridz_define=1", "gridz=12"]
 
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
@@ -442,6 +451,15 @@ def vase_defs_scad():
     return out
 
 
+def vase_patched_scad():
+    """Writes Reference/generated/vase-patched.scad (the tab gate of QV1) and returns its path."""
+    text = vase_text(replace_once(VASE_SCAD.read_text(), VASE_GATE, VASE_GATE_PATCHED))
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / "vase-patched.scad"
+    out.write_text(text)
+    return out
+
+
 def calibration_scad(name):
     GENERATED_DIR.mkdir(exist_ok=True)
     out = GENERATED_DIR / f"{name}.scad"
@@ -665,10 +683,24 @@ def print_section(args):
     print(json.dumps(section(read_triangles(stl), z, probes), indent=2))
 
 
+def check_vase_patch():
+    """Runs every whole-file vase case through the original and the patched file."""
+    import tempfile
+    patched = vase_patched_scad()
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in VASE_CASES:
+            a = run_case(name, VASE_SCAD, Path(tmp) / "a.stl")["volume"]
+            b = run_case(name, patched, Path(tmp) / "b.stl")["volume"]
+            status = "DIFFERS" if abs(a - b) > 1e-9 else "same"
+            print(f"CHECK {name}: original {a:.6f} patched {b:.6f} {status}", flush=True)
+
+
 def main():
     args = sys.argv[1:]
     if args == ["--self-test"]:
         return self_test()
+    if args == ["--check-vase-patch"]:
+        return check_vase_patch()
     if args[:1] == ["--section"]:
         return print_section(args[1:])
     names = args or [*all_cases(), *DERIVED_CASES]

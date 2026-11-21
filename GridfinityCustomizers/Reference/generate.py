@@ -186,6 +186,27 @@ SECTIONS["vase_2x1_div3_broken"] = [(8.7, GAPS_2X_DIV3), (8.9, GAPS_2X_DIV3)]
 # No floor: everything below layer + 0.01 = 0.36 is cut; the slice starts at d_bottom + 0.001.
 SECTIONS["vase_short_bottomless"] = [(0.3, []), (0.4, [("x", 0.0005, 15, 25), *GAPS_1X])]
 
+# The separate base (Task 12): gridfinityBaseVase (lines 156 to 201) with block_base_blank (216 to
+# 228) and block_magnet_blank (203 to 214). vase_base_plain also sets gridx and gridz, which the
+# Swift base never reads (Q17).
+VASE_CASES.update({
+    "vase_base": ["type=1"],
+    "vase_base_plain": ["type=1", "enable_holes=false", "style_base=4", "nozzle=0.4", "layer=0.2",
+                        "bottom_layer=4", "gridx=3", "gridz=4"],
+})
+VASE_DEFS_CASES.update({
+    "m_base_blank": ("base_blank", []),
+    "m_base_blank_inner": ("base_blank_inner", ["nozzle=0.4"]),
+    "m_magnet_boss": ("magnet_boss", []),
+    "m_magnet_hole": ("magnet_hole", []),
+})
+# The base's floor ends at -h_base + d_bottom = -3.95 and its hollow and slice start 0.01 higher.
+# The slice runs along -X at y = 0 to 0.001.
+BASE_PROBES = [("x", 0.0005, -25, -15), ("x", 2.0, -25, -15)]
+# z 0.5 is through the X cross on top: profile_x(0.1) against profile_x(0.2) changes its volume
+# by about 0.027 mm^3, under the symmetric difference limit, but its area by 0.026 mm^2.
+SECTIONS["vase_base"] = [(-3.9455, BASE_PROBES), (-3.935, BASE_PROBES), (-2.0, BASE_PROBES), (0.5, [])]
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -229,6 +250,10 @@ if (case == "pinch") { $dh = d_height; block_pinch(); }
 if (case == "profile_x") linear_extrude(1) profile_x();
 if (case == "profile_x_base") linear_extrude(1) profile_x(0.1);
 if (case == "block_x") block_x();
+if (case == "base_blank") block_base_blank(0);
+if (case == "base_blank_inner") block_base_blank(nozzle*4);
+if (case == "magnet_boss") block_magnet_blank(nozzle);
+if (case == "magnet_hole") block_magnet_blank(0, false);
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

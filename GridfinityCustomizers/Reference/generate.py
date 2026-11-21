@@ -411,6 +411,26 @@ LITE_LIPFIX_CASES = set()
 # Lite cases run on the piece wrapper written by lite_defs_scad(); each sets `case`.
 LITE_PIECE_CASES = set()
 
+# The piece cases' configuration, also the whole-file case lite_holes3.
+_LITE_PIECES = ['gridx=2', 'gridy=1', 'divx=2', 'divy=1', 'style_hole=3']
+for _name, _defines in {
+    "lite_piece_core": _LITE_PIECES + ['case="core"'],
+    "lite_piece_core_corners": ['gridx=2', 'gridy=2', 'style_hole=2', 'only_corners=true', 'case="core"'],
+    "lite_piece_core_div2": [
+        'gridx=1', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'div_base_x=2', 'div_base_y=2',
+        'style_hole=1', 'bottom_layer=0.4', 'case="core"',
+    ],
+    "lite_piece_hollow_a": _LITE_PIECES + ['case="hollow_a"'],
+    "lite_piece_hollow_b": _LITE_PIECES + ['case="hollow_b"'],
+    "lite_piece_part_a": _LITE_PIECES + ['case="part_a"'],
+    "lite_piece_part_b": _LITE_PIECES + ['case="part_b"'],
+    "lite_piece_whole": _LITE_PIECES + ['case="whole"'],
+}.items():
+    CASES[_name] = _defines
+    LITE_PIECE_CASES.add(_name)
+LITE_CASES["lite_holes3"] = _LITE_PIECES
+CASES["lite_holes3"] = _LITE_PIECES
+
 # gridfinity-rebuilt-lite.scad's top-level model call, removed by lite_defs_scad().
 LITE_TOP_LEVEL = (
     'color("tomato")\n'

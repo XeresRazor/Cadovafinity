@@ -402,6 +402,77 @@
     ],
     "volume": 77025.01005917137
   },
+  "calib_tube_slit": {
+    "max": [
+      5.0,
+      5.0,
+      2.0
+    ],
+    "min": [
+      -5.0,
+      -5.0,
+      -2.0
+    ],
+    "sections": [
+      {
+        "area": 36.0,
+        "loops": 2,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 3,
+            "length": 1.0,
+            "to": 6
+          },
+          {
+            "at": 2,
+            "axis": "x",
+            "from": 3,
+            "length": 1.0,
+            "to": 6
+          },
+          {
+            "at": 4.5,
+            "axis": "y",
+            "from": -1,
+            "length": 2,
+            "to": 1
+          }
+        ],
+        "z": -1.5
+      },
+      {
+        "area": 35.999,
+        "loops": 1,
+        "probes": [
+          {
+            "at": 0.0005,
+            "axis": "x",
+            "from": 3,
+            "length": 0.0,
+            "to": 6
+          },
+          {
+            "at": 2,
+            "axis": "x",
+            "from": 3,
+            "length": 1.0,
+            "to": 6
+          },
+          {
+            "at": 4.5,
+            "axis": "y",
+            "from": -1,
+            "length": 1.999,
+            "to": 1
+          }
+        ],
+        "z": 0.5
+      }
+    ],
+    "volume": 143.99700000000016
+  },
   "cutter_counterbore": {
     "max": [
       2.75,

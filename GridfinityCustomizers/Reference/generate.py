@@ -20,7 +20,13 @@ keeps the solid. Cases in FULL_PRECISION keep the unrounded file instead.
 The script also runs gridfinity-spiral-vase.scad directly with -D overrides (VASE_CASES) and
 through a definitions wrapper that removes its top-level model call (VASE_DEFS_CASES).
 
+Cases in SECTIONS also record horizontal cross-sections (area, loop count, probe lengths), sliced
+from the full-precision STL with section(); GridfinityTestSupport's expectSectionsMatchReference
+compares them with the Swift geometry.
+
 Usage: python3 -I Reference/generate.py [case ...]   (default: all cases)
+       python3 -I Reference/generate.py --self-test   (checks section() on calib_tube_slit)
+       python3 -I Reference/generate.py --section STL Z [AXIS AT FROM TO]...
 """
 import json
 import struct
@@ -52,6 +58,19 @@ CALIBRATION_CASES = {}
 
 # Cross-sections recorded with a case (Task 3): name -> [(z, [(axis, at, from, to), ...]), ...].
 SECTIONS = {}
+
+# The section calibration tube: a 10 x 10 x 4 tube with 1 mm walls, centered, cut through its +X
+# wall by a 0.001 mm slit at y = 0 to 0.001 from z = -1 up. SectionTests (GridfinityRebuilt) and
+# SectionCalibrationTests build the same tube in Swift.
+CALIBRATION_CASES["calib_tube_slit"] = (
+    "difference() {\n"
+    "    cube([10, 10, 4], center = true);\n"
+    "    cube([8, 8, 5], center = true);\n"
+    "    translate([0, 0, -1]) cube([10, 0.001, 10]);\n"
+    "}\n"
+)
+TUBE_PROBES = [("x", 0.0005, 3, 6), ("x", 2, 3, 6), ("y", 4.5, -1, 1)]
+SECTIONS["calib_tube_slit"] = [(-1.5, TUBE_PROBES), (0.5, TUBE_PROBES)]
 
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
@@ -284,6 +303,80 @@ def parse_ascii_stl(path):
     return {"volume": abs(volume), "min": mins, "max": maxs}
 
 
+def read_triangles(path):
+    """The triangles of an ASCII STL, each a tuple of three (x, y, z) vertices in file order."""
+    verts = []
+    for line in path.read_text().splitlines():
+        m = re.match(r"\s*vertex\s+(\S+)\s+(\S+)\s+(\S+)", line)
+        if m:
+            verts.append(tuple(float(g) for g in m.groups()))
+    return [tuple(verts[i:i + 3]) for i in range(0, len(verts), 3)]
+
+
+def section(triangles, z, probes=()):
+    """The cross-section of a closed mesh with the plane at height z.
+
+    Each triangle that crosses the plane gives one segment, oriented with the solid on its
+    left: along z x n, where n is the triangle's outward normal (STL triangles run
+    counterclockwise seen from outside). The area is the shoelace sum over the segments, which
+    needs no chaining. Segment ends are keyed by the mesh edge they lie on, so the two triangles
+    of an edge share an end exactly, and the loops are the connected groups of ends. A probe
+    (axis, at, from, to) is the line along x at y = at ("x") or along y at x = at ("y"),
+    clipped to [from, to]; its length is the part inside the section, from the sorted
+    crossings of the line with the segments.
+    """
+    segments = []
+    for tri in triangles:
+        if any(abs(v[2] - z) < 1e-9 for v in tri):
+            raise SystemExit(f"generate.py: a vertex lies on the plane z = {z}; choose another height")
+        ends = []
+        for i in range(3):
+            a, b = tri[i], tri[(i + 1) % 3]
+            if (a[2] < z) != (b[2] < z):
+                lo, hi = (a, b) if a < b else (b, a)
+                t = (z - lo[2]) / (hi[2] - lo[2])
+                ends.append(((lo, hi), (lo[0] + t * (hi[0] - lo[0]), lo[1] + t * (hi[1] - lo[1]))))
+        if len(ends) != 2:
+            continue
+        a, b, c = tri
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+        nx, ny = uy * vz - uz * vy, uz * vx - ux * vz
+        (ka, pa), (kb, pb) = ends
+        if (pb[0] - pa[0]) * -ny + (pb[1] - pa[1]) * nx < 0:
+            (ka, pa), (kb, pb) = (kb, pb), (ka, pa)
+        segments.append((ka, pa, kb, pb))
+
+    area = sum(pa[0] * pb[1] - pb[0] * pa[1] for _, pa, _, pb in segments) / 2
+
+    parent = {}
+
+    def find(k):
+        parent.setdefault(k, k)
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    for ka, _, kb, _ in segments:
+        parent[find(ka)] = find(kb)
+    loops = len({find(k) for k in list(parent)})
+
+    measured = []
+    for axis, at, start, end in probes:
+        u, w = (0, 1) if axis == "x" else (1, 0)   # u runs along the probe, w across it
+        crossings = sorted(
+            pa[u] + (at - pa[w]) * (pb[u] - pa[u]) / (pb[w] - pa[w])
+            for _, pa, _, pb in segments
+            if (pa[w] < at) != (pb[w] < at)
+        )
+        if len(crossings) % 2:
+            raise SystemExit(f"generate.py: probe {axis} = {at} at z = {z} crosses an odd number of times")
+        length = sum(max(0.0, min(hi, end) - max(lo, start)) for lo, hi in zip(crossings[0::2], crossings[1::2]))
+        measured.append({"axis": axis, "at": at, "from": start, "to": end, "length": length})
+    return {"z": z, "area": area, "loops": loops, "probes": measured}
+
+
 def round_stl_to_float32(path):
     """Rewrites an ASCII STL in place with every vertex coordinate rounded to float32."""
     def f32(text):
@@ -320,13 +413,55 @@ def run_case(name, scad=None, stl=None):
     if is_vase(name):
         # The Swift tests build their configuration from these (VaseTestSupport.swift).
         metrics["defines"] = list(case_defines)
+    if name in SECTIONS:
+        # Sliced from the full-precision STL, before the float32 rounding below.
+        triangles = read_triangles(stl)
+        metrics["sections"] = [section(triangles, z, probes) for z, probes in SECTIONS[name]]
     if name not in FULL_PRECISION:
         round_stl_to_float32(stl)
     return metrics
 
 
+def box_triangles(x0, y0, z0, x1, y1, z1):
+    """The 12 triangles of an axis-aligned box, counterclockwise seen from outside."""
+    quads = [
+        [(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)],  # bottom, -z
+        [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],  # top, +z
+        [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)],  # front, -y
+        [(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)],  # back, +y
+        [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)],  # left, -x
+        [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)],  # right, +x
+    ]
+    return [t for q in quads for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))]
+
+
+def self_test():
+    """Checks section() on the calibration tube against hand-computed values, and on two unit
+    cubes 0.001 apart, which must stay two loops (a slab cut through by a magic slice)."""
+    s = run_case("calib_tube_slit")["sections"]
+    lengths = [[round(p["length"], 6) for p in x["probes"]] for x in s]
+    assert abs(s[0]["area"] - 36) < 1e-6 and s[0]["loops"] == 2 and lengths[0] == [1.0, 1.0, 2.0], s[0]
+    assert abs(s[1]["area"] - 35.999) < 1e-6 and s[1]["loops"] == 1 and lengths[1] == [0.0, 1.0, 1.999], s[1]
+    pair = box_triangles(0, 0, 0, 1, 1, 1) + box_triangles(0, 1.001, 0, 1, 2.001, 1)
+    p = section(pair, 0.5, [("y", 0.5, -1, 3)])
+    assert abs(p["area"] - 2) < 1e-9 and p["loops"] == 2 and abs(p["probes"][0]["length"] - 2) < 1e-9, p
+    print("section self-test passed")
+
+
+def print_section(args):
+    """--section STL Z [AXIS AT FROM TO]...: prints one section of any ASCII STL."""
+    stl, z, rest = Path(args[0]), float(args[1]), args[2:]
+    probes = [(rest[i], float(rest[i + 1]), float(rest[i + 2]), float(rest[i + 3])) for i in range(0, len(rest), 4)]
+    print(json.dumps(section(read_triangles(stl), z, probes), indent=2))
+
+
 def main():
-    names = sys.argv[1:] or all_cases()
+    args = sys.argv[1:]
+    if args == ["--self-test"]:
+        return self_test()
+    if args[:1] == ["--section"]:
+        return print_section(args[1:])
+    names = args or all_cases()
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     for name in names:
         data[name] = run_case(name)

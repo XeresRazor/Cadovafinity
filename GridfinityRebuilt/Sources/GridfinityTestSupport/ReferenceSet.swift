@@ -6,6 +6,7 @@ public enum ReferenceError: Error, CustomStringConvertible {
     case malformed(String)
     case missingSTL(String)
     case packageNotFound(String)
+    case noSections(String)
 
     public var description: String {
         switch self {
@@ -13,6 +14,7 @@ public enum ReferenceError: Error, CustomStringConvertible {
         case .malformed(let n): "reference case \(n) has malformed min/max arrays"
         case .missingSTL(let p): "reference STL not found at \(p); run `python3 -I Reference/generate.py`"
         case .packageNotFound(let f): "no Package.swift found above \(f)"
+        case .noSections(let n): "reference case \(n) has no sections; add it to SECTIONS in Reference/generate.py"
         }
     }
 }

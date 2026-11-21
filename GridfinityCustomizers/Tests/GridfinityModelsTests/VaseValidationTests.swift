@@ -25,7 +25,7 @@ struct VaseValidationTests {
         #expect(high.validated() == high)
     }
 
-    @Test func `the starting limits`() {
+    @Test func `the limits`() {
         #expect(VaseLimits.nozzle == 0.25...1.0)
         #expect(VaseLimits.layer == 0.1...0.6)
         #expect(VaseLimits.bottomLayers == 0...10)
@@ -34,6 +34,7 @@ struct VaseValidationTests {
         #expect(VaseLimits.compartments == 1...12)
         #expect(VaseLimits.compartmentsPerCell == 3)
         #expect(VaseLimits.tabAngle == 30.0...50.0)
+        #expect(VaseLimits.maxSlabs == 3500)
     }
 
     @Test func `the millimeter height ranges describe the same bins as the units range`() {
@@ -129,6 +130,46 @@ struct VaseValidationTests {
         // The per-cell limit uses the clamped grid size.
         c.gridX = 0; c.compartments = 5
         #expect(c.validated().compartments == 3)
+    }
+
+    @Test func `tall bins with thin layers get fewer compartments`() {
+        func validated(units: Double, layer: Double, compartments: Int) -> VaseConfiguration {
+            var c = VaseConfiguration()
+            c.gridX = 6; c.gridY = 6; c.gridZ = units; c.nozzle = 0.25; c.layer = layer
+            c.compartments = compartments
+            return c.validated()
+        }
+        func slabs(_ c: VaseConfiguration) -> Int { VaseGeometry(c).slabIndices.count * (c.compartments - 1) }
+        // 12 units at layer 0.1: 786 slabs per divider, so four dividers (3144 slabs) and five
+        // compartments; six would be 3930.
+        let tall = validated(units: 12, layer: 0.1, compartments: 12)
+        #expect(tall.compartments == 5)
+        #expect(slabs(tall) == 3144)
+        // 7.5 units at layer 0.115: 409 per divider, eight dividers (3272 slabs).
+        #expect(validated(units: 7.5, layer: 0.115, compartments: 12).compartments == 9)
+        // 9 units at layer 0.115: 500 per divider, exactly the cap with seven dividers.
+        let full = validated(units: 9, layer: 0.115, compartments: 12)
+        #expect(full.compartments == 8)
+        #expect(slabs(full) == 3500)
+        // 6 units at layer 0.115: 318 per divider, all eleven dividers fit (3498 slabs).
+        let just = validated(units: 6, layer: 0.115, compartments: 12)
+        #expect(just.compartments == 12)
+        #expect(slabs(just) == 3498)
+        // The cap only lowers: fewer compartments than it allows are kept, and so are the
+        // thicker layers of the default nozzle.
+        #expect(validated(units: 12, layer: 0.1, compartments: 4).compartments == 4)
+        #expect(validated(units: 12, layer: 0.35, compartments: 12).compartments == 12)
+        // Every validated bin keeps within the cap, with the largest count it allows.
+        for units in stride(from: 2.0, through: 12.0, by: 0.5) {
+            for layer in stride(from: 0.1, through: 0.25, by: 0.005) {
+                let c = validated(units: units, layer: layer, compartments: 12)
+                #expect(slabs(c) <= VaseLimits.maxSlabs, "\(units) units, layer \(layer)")
+                if c.compartments < 12 {
+                    var more = c; more.compartments += 1
+                    #expect(slabs(more) > VaseLimits.maxSlabs, "\(units) units, layer \(layer)")
+                }
+            }
+        }
     }
 
     @Test func `the tab angle is clamped`() {

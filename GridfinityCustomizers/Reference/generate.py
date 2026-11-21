@@ -176,6 +176,9 @@ VASE_CASES.update({
                                  "gridx=2", "n_divx=3"],
     "vase_short_bottomless": ["gridz=3", "bottom_layer=0", "style_base=4"],
     "vase_internal12": ["gridz_define=1", "gridz=12"],
+    # The thinnest margins of the limits (Task 17): at line width 1.0 the pinch's corner cut
+    # keeps 0.346 mm, and three broken tabs on one cell leave a 1.0 mm cutter.
+    "vase_1x1_div3_broken_nozzle10": ["n_divx=3", "style_tab=1", "nozzle=1.0", "layer=0.6"],
 })
 # Heights mid-slab; probes through the magic slice at the +X wall and through both divider
 # clearances.

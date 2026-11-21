@@ -64,7 +64,7 @@ GridfinityCustomizers/                              (existing, modified)
     VaseValidationTests.swift, VaseInputTests.swift, VaseBuildTimeTests.swift, VaseCatalogTests.swift,
     VaseImageExport.swift
 .github/site-layout.json                            # + the vase entry
-docs/superpowers/notes/2026-11-vase-build-times.md  # new
+docs/superpowers/notes/2026-11-21-vase-build-times.md  # new
 README.md                                           # + the vase page
 ```
 
@@ -2487,7 +2487,7 @@ public struct VaseDesign: Sendable {
 import GridfinityRebuilt
 
 /// The ranges the vase model accepts. The customizer offers the same ranges. The maxima come
-/// from the build-time benchmark in docs/superpowers/notes/2026-11-vase-build-times.md.
+/// from the build-time benchmark in docs/superpowers/notes/2026-11-21-vase-build-times.md.
 public struct VaseLimits: Sendable {
     /// Line width (`nozzle`) in mm. Above 1.0 the pinch's corner cut (line 248) and the inner
     /// wall (lines 398 to 407) no longer fit the wall.
@@ -2678,7 +2678,7 @@ extension VaseHeightStyle: ParameterChoice {
 ### Task 17: Build-time benchmark and final limits
 
 **Files:**
-- Create: `Tests/GridfinityModelsTests/VaseBuildTimeTests.swift`, `docs/superpowers/notes/2026-11-vase-build-times.md` (repository root `docs/`)
+- Create: `Tests/GridfinityModelsTests/VaseBuildTimeTests.swift`, `docs/superpowers/notes/2026-11-21-vase-build-times.md` (repository root `docs/`)
 - Modify: `Sources/GridfinityModels/VaseLimits.swift` (maxima), possibly `validated()` (a slab cap)
 
 **Rule:** every in-range configuration builds natively in under 5 seconds. Browsers build on one thread, so the decision uses the process CPU time (all threads), which is at least the wall time; the limits are the largest values whose slowest configuration stays under 5 s of CPU time. Record both.
@@ -2794,7 +2794,7 @@ struct VaseBuildTimeTests {
 
 with a ValidationTests case for it and the page's Compartments description saying that tall bins with thin layers allow fewer compartments. Rerun the benchmark at the new limits and record it.
 
-- [ ] **Step 4: Build-times note** `docs/superpowers/notes/2026-11-vase-build-times.md` in the format of `2026-11-baseplate-build-times.md`: date, machine (`sysctl -n machdep.cpu.brand_string`), build configuration, method, the command; a table `Configuration | Slabs | Median wall s | Median CPU s | Volume (mm^3)`; the boundary probes; a "Limits" section with the decision and the reason (the rule above, the slowest in-range configuration and its CPU time); a "Segmentation" line: the page uses Cadova's default, as decided in phase 1. Update the doc comments in `VaseLimits` with the measured numbers.
+- [ ] **Step 4: Build-times note** `docs/superpowers/notes/2026-11-21-vase-build-times.md` in the format of `2026-11-baseplate-build-times.md`: date, machine (`sysctl -n machdep.cpu.brand_string`), build configuration, method, the command; a table `Configuration | Slabs | Median wall s | Median CPU s | Volume (mm^3)`; the boundary probes; a "Limits" section with the decision and the reason (the rule above, the slowest in-range configuration and its CPU time); a "Segmentation" line: the page uses Cadova's default, as decided in phase 1. Update the doc comments in `VaseLimits` with the measured numbers.
 
 - [ ] **Step 5: Run the whole suite** (`swift test --skip-update`): PASS.
 
@@ -3055,7 +3055,7 @@ Tests:
 - [ ] **Step 1: `GridfinityCustomizers/README.md`:** complete "The spiral vase page": the two models and their parts, placement on the bed, the slicer settings (spiral vase mode, line width = Line width, layer height = Layer height, bottom layers = Bottom layers, no top layers), that the preview cannot show the 0.001 mm cuts, and a controls table in the baseplate's format (Control, Shown, Range, Default, OpenSCAD) from Task 18's parameters and the final `VaseLimits`. A short "Differences from the original" list: tabs are dropped when they would reach below the bed (QV1); the page lists Pinch only with the lip (QV6); `a_tab` is fixed at 40; `type` is replaced by the two tabs. Describe the reference harness additions: whole-file and module cases, the patched copy (`--check-vase-patch`), the derived values (`derived.json`), the sections (`--section`, `--self-test`), and the image export (`GRIDFINITY_IMAGES`). Update the test count.
 - [ ] **Step 2: Root `README.md`:** a "### Spiral vase bin" section under "What you can adjust" (what it is, the slicer settings, the URL `https://xeresrazor.github.io/Cadovafinity/bins/vase/`), the page list in the opening paragraph, and the repository table row for `GridfinityCustomizers` (baseplate and spiral vase, test count).
 - [ ] **Step 3: `GridfinityRebuilt/README.md`:** the `innerWall:` parameter and `wallSubProfile`; under GridfinityTestSupport, `measureSection`, `Section`, `SectionProbe`, `expectSectionsMatchReference` and the `sections` entry format of `reference.json` (`z`, `area`, `loops`, `probes` with `axis`, `at`, `from`, `to`, `length`); the test count.
-- [ ] **Step 4:** `LC_ALL=C grep -rn $'\xe2\x80\x94' README.md GridfinityCustomizers GridfinityRebuilt docs/superpowers/notes/2026-11-vase-build-times.md --include='*.md' --include='*.swift' --include='*.py'` (the em dash's UTF-8 bytes) finds nothing new.
+- [ ] **Step 4:** `LC_ALL=C grep -rn $'\xe2\x80\x94' README.md GridfinityCustomizers GridfinityRebuilt docs/superpowers/notes/2026-11-21-vase-build-times.md --include='*.md' --include='*.swift' --include='*.py'` (the em dash's UTF-8 bytes) finds nothing new.
 - [ ] **Step 5: Commit (controller):** message `Document the spiral vase customizer`.
 
 ---

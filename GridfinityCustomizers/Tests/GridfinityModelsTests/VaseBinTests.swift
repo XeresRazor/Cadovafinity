@@ -7,7 +7,8 @@ struct VaseBinTests {
     let refs = VaseReference.refs
 
     static let cases = ["vase_default", "vase_2x1_div3_broken", "vase_3x1_div2_auto", "vase_3x1_div2_left_tab36",
-                        "vase_2x2_center_nolip", "vase_plain_internal_snap", "vase_short_bottomless", "vase_internal12"]
+                        "vase_2x2_center_nolip", "vase_plain_internal_snap", "vase_short_bottomless", "vase_internal12",
+                        "vase_1x1_div3_broken_nozzle10"]
 
     @Test(arguments: cases)
     func `the bin matches OpenSCAD`(_ name: String) async throws {
@@ -30,5 +31,6 @@ struct VaseBinTests {
         #expect(try style("vase_2x2_center_nolip") == .center)
         #expect(try style("vase_short_bottomless") == .none)
         #expect(try style("vase_internal12") == .continuous)   // the original's tab below the bed (QV1)
+        #expect(try style("vase_1x1_div3_broken_nozzle10") == .broken)
     }
 }

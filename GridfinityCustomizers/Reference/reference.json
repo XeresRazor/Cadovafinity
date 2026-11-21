@@ -1676,6 +1676,25 @@
     ],
     "volume": 4753.274075565368
   },
+  "vase_1x1_div3_broken_nozzle10": {
+    "defines": [
+      "n_divx=3",
+      "style_tab=1",
+      "nozzle=1.0",
+      "layer=0.6"
+    ],
+    "max": [
+      20.7495,
+      20.7495,
+      40.54791847616434
+    ],
+    "min": [
+      -20.7495,
+      -20.7495,
+      0.0
+    ],
+    "volume": 21200.25262734858
+  },
   "vase_2x1_div3_broken": {
     "defines": [
       "gridx=2",

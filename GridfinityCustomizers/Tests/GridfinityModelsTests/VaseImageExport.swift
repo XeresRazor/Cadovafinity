@@ -12,6 +12,8 @@ struct VaseImageExport {
     /// Reference case name and the Swift geometry for it.
     static let cases: [(String, @Sendable () throws -> any Geometry3D)] = [
         ("m_shell", { VaseGeometry(try VaseReference.configuration("m_shell")).shell(cornerSegments: 16) }),
+        ("m_tab_solids_s2", { VaseGeometry(try VaseReference.configuration("m_tab_solids_s2")).tabSolids() }),
+        ("m_tab_cutter_s2", { VaseGeometry(try VaseReference.configuration("m_tab_cutter_s2")).tabCutter() }),
     ]
 
     @Test(.enabled(if: directory != nil))

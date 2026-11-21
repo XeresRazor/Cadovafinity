@@ -90,6 +90,17 @@ SECTIONS["m_shell_nolip"] = [(1.0505, SLICE_1X), (1.0515, SLICE_1X), (10.325, SL
 SECTIONS["m_shell_2x3_nozzle04"] = [(0.6005, [("x", 0.0005, 35, 45)]), (0.6015, [("x", 0.0005, 35, 45)]),
                                     (10.3, [("x", 0.0005, 35, 45)])]
 
+# The tabs (Task 6): the tab cutter of gridfinityVase (lines 109 to 112) for every tab style, the
+# tab solids of block_vase_base (lines 386 to 395) and block_tab. With gridx=3 n_divx=2, d_edge is
+# 6.125: styles 2 to 5 keep their 42 mm tabs, style 1 gives two broken tabs, style 0 one tab.
+for n in range(6):
+    VASE_DEFS_CASES[f"m_tab_cutter_s{n}"] = ("tab_cutter", ["gridx=3", "n_divx=2", f"style_tab={n}"])
+VASE_DEFS_CASES.update({
+    "m_tab_solids_s2": ("tab_solids", ["gridx=3", "n_divx=2", "style_tab=2"]),
+    "m_tab_solids_s0_tab36": ("tab_solids", ["gridx=2", "n_divx=3", "style_tab=0", "a_tab=36"]),
+    "m_block_tab": ("block_tab", ["gridx=2"]),
+})
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -108,6 +119,14 @@ if (case == "derived") {
 }
 if (case == "vase") block_vase();
 if (case == "shell") { $dh = d_height; block_vase_base(); }
+if (case == "tab_cutter") { $dh = d_height;
+    transform_style() transform_vtab_base((n_st<2?gridx*l_grid/n_x-0.5-r_fo1:d_tabw)-nozzle*4)
+    block_tab_base(-nozzle*sqrt(2)); }
+if (case == "tab_solids") { $dh = d_height;
+    translate([-(n_x-1)*spacing/2,0,0]) for (i = [1:n_x]) translate([(i-1)*spacing,0,0])
+    translate([shiftauto(i,n_x)*d_edge + shift*d_edge,0,0])
+    intersection() { block_vase(); transform_vtab_base(n_st<2?gridx*l_grid/n_x-0.5-r_fo1:d_tabw) profile_tab(); } }
+if (case == "block_tab") { $dh = d_height; block_tab(0.1); }
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

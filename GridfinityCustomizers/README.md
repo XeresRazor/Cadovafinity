@@ -150,8 +150,8 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
   each hole sits at a fixed distance from a sub-foot's center, which falls outside the smaller foot.
 - The Overall height does not include the lip: a regular lip stands 3.55 mm above it, as in the
   original.
-- At most 4 compartments per grid cell (a 10.5 mm pitch, 9.0 mm compartments), since narrower
-  compartments make the original drop pieces (Q28).
+- At most 4 compartments per grid cell (a 10.5 mm pitch, 9.0 mm compartments), since in narrower
+  compartments the original replaces a cutter piece by a bare sphere that notches the floor (Q28).
 - At most 2 compartments per grid cell along Y when the label tab spans the compartment's width
   (Full, or any tab on compartments up to 53.2 mm wide) and the scoop is above 0. The tab covers
   the top of the compartment from its back to about 16 mm, and the original closes compartments

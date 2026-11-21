@@ -400,13 +400,55 @@ LIPFIX_CASES = {"bins_lip1_mode2_fixed", "bins_lip2_mode2_fixed", "bins_lip0_pat
 # Lite bins: gridfinity-rebuilt-lite.scad run directly with -D defines (it builds its model on
 # include). The file's defaults apply otherwise: 3x3x6, divx = divy = 2, style_tab = 1,
 # style_hole = 0, bottom_layer = 1, style_lip = 0, gridz_define = 0.
+_LITE_1X1X3 = ['gridx=1', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1']
+_LITE_1X1X6 = ['gridx=1', 'gridy=1', 'divx=1', 'divy=1']
+_LITE_2X1 = ['gridx=2', 'gridy=1', 'divx=2', 'divy=1']
+_LITE_2X1X3 = ['gridx=2', 'gridy=1', 'gridz=3', 'divx=2', 'divy=1']
+_LITE_LIP_MODE2 = _LITE_2X1 + ['gridz_define=2', 'gridz=40']
 LITE_CASES = {
     "lite_default": [],
+    "lite_1x1x3_div1": _LITE_1X1X3,
+    "lite_1x1x6_div1": _LITE_1X1X6,
+    "lite_2x1x3_div2x1": _LITE_2X1X3,
+    "lite_holes1": _LITE_2X1 + ['style_hole=1'],
+    "lite_holes2": _LITE_2X1 + ['style_hole=2'],
+    "lite_bottom2": ['gridx=2', 'gridy=2', 'bottom_layer=2'],
+    # Q32: every floor up to 0.3935 mm is the shrunken foot's bottom
+    "lite_bottom0": _LITE_1X1X3 + ['bottom_layer=0'],
+    "lite_bottom039": _LITE_1X1X3 + ['bottom_layer=0.39'],
+    "lite_bottom04": _LITE_1X1X3 + ['bottom_layer=0.4'],
+    "lite_bottom5": _LITE_1X1X3 + ['bottom_layer=5'],
+    # Q31: the original keeps the lip, so in units this is lite_1x1x6_div1
+    "lite_lip1_units": _LITE_1X1X6 + ['style_lip=1'],
+    "lite_lip1_units_fixed": _LITE_1X1X6 + ['style_lip=1'],
+    "lite_lip2_mode2": _LITE_LIP_MODE2 + ['style_lip=2'],
+    "lite_lip1_mode2_fixed": _LITE_LIP_MODE2 + ['style_lip=1'],
+    "lite_lip2_mode2_fixed": _LITE_LIP_MODE2 + ['style_lip=2'],
+    "lite_lip0_patched": _LITE_2X1X3,
+    "lite_short": ['gridx=2', 'gridy=1', 'gridz=2'],
+    "lite_tab0": ['style_tab=0'],
+    "lite_tab5": ['style_tab=5'],
+    "lite_2x2x6_div1x1_tab3": ['gridx=2', 'gridy=2', 'divx=1', 'divy=1', 'style_tab=3'],
+    "lite_6x1x6_div3x1_auto": ['gridx=6', 'gridy=1', 'divx=3', 'divy=1'],
+    "lite_corners": ['style_hole=2', 'only_corners=true'],
+    # Q22: only_corners cuts magnet holes even with style_hole = 0
+    "lite_corners_style0": ['gridx=2', 'gridy=2', 'style_hole=0', 'only_corners=true'],
+    "lite_half_0_5": ['gridx=0.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1'],
+    "lite_0_5x0_5x2_div2x2": ['gridx=0.5', 'gridy=0.5', 'gridz=2', 'divx=2', 'divy=2'],
+    "lite_divbase2_holes1": _LITE_1X1X3 + ['div_base_x=2', 'div_base_y=2', 'style_hole=1'],
+    "lite_1x1x6_div4x4_full": ['gridx=1', 'gridy=1', 'divx=4', 'divy=4', 'style_tab=0'],
+    # Q28: over the page's cap of 4 per cell, closed pockets
+    "lite_1x1x6_div5x5": ['gridx=1', 'gridy=1', 'divx=5', 'divy=5'],
+    "lite_mm1_snap": _LITE_2X1 + ['gridz_define=1', 'gridz=20', 'enable_zsnap=true'],
+    # Q8: no compartments, the plain solid bin
+    "lite_divx0": ['gridx=1', 'gridy=1', 'gridz=3', 'divx=0', 'divy=1'],
 }
 CASES.update(LITE_CASES)
 
 # Lite cases run on the patched copy written by lite_lipfix_scad() instead of the lite file (Q31).
-LITE_LIPFIX_CASES = set()
+LITE_LIPFIX_CASES = {
+    "lite_lip1_units_fixed", "lite_lip1_mode2_fixed", "lite_lip2_mode2_fixed", "lite_lip0_patched",
+}
 
 # Lite cases run on the piece wrapper written by lite_defs_scad(); each sets `case`.
 LITE_PIECE_CASES = set()
@@ -526,8 +568,11 @@ if (case == "cutter_holes_pattern") hole_pattern() { block_base_hole(1); }
 """
 
 # Cases whose STL keeps OpenSCAD's double-precision coordinates (no float32 rounding), for cases
-# where the rounding makes Manifold's import drop material instead of repairing slivers.
-FULL_PRECISION = set()
+# where the rounding makes Manifold's import drop material instead of repairing slivers, or where
+# the rounding alone brings the symmetric difference near its 0.05 mm^3 limit. lite_6x1x6_div3x1_auto
+# (the longest lite case) measures 0.0457 mm^3 against the float32 STL and 8.5e-5 against the
+# unrounded one, which Manifold imports without dropping material.
+FULL_PRECISION = {"lite_6x1x6_div3x1_auto"}
 
 
 def replace_once(text, old, new):

@@ -85,7 +85,9 @@ public struct LiteDesign: Sendable {
     }
 
     /// The tall bin of lines 92 and 123: `gridfinityInit(gx, gy, height(20, 0), 0, l)`, always with
-    /// the regular lip (its lip and tabs lie far above the hollow).
+    /// the regular lip (its lip and tabs lie far above the hollow). No test can see this lip style:
+    /// with `wallLipStyle` instead every case still passes, since the lip and its relief cuts of a
+    /// 135 mm bin lie far above z = 10.25.
     public func tallBin(fillets: FilletSettings = .matchingEnvironment) -> BinGeometry {
         BinGeometry(gridX: c.gridX, gridY: c.gridY, height: tallHeight, lipStyle: .regular,
                     dimensions: d, fillets: fillets)

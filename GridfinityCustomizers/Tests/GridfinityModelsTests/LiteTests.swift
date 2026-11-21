@@ -127,4 +127,172 @@ struct LiteTests {
         // Q33: subtracting the tall bin's whole shell gives the same solid as the design's intersections
         try await expect("lite_holes3", Self.literal(LiteDesign(Self.pieces)))
     }
+
+    /// The disconnected shells of a lite bin: one for a bin whose pockets are all open, one more for
+    /// each closed pocket or loose piece.
+    static func shells(_ c: LiteConfiguration) async throws -> Int {
+        let g = LiteDesign(c).geometry(cornerSegments: 16).withSegmentation(count: 64)
+        return try await ModelFileGenerator.evaluate { await $0.components(of: g).count }
+    }
+
+    static func onePerCell(_ c: inout LiteConfiguration) { c.compartmentsX = 1; c.compartmentsY = 1 }
+
+    // MARK: Whole lite bins
+
+    @Test func `the default is the original's default`() async throws {
+        try await expectLite("lite_default", LiteConfiguration())
+    }
+
+    @Test func `one compartment`() async throws {
+        try await expectLite("lite_1x1x3_div1", Self.lite(1, 1, 3, configure: Self.onePerCell))
+    }
+
+    @Test func `one compartment six units high`() async throws {
+        try await expectLite("lite_1x1x6_div1", Self.lite(1, 1, configure: Self.onePerCell))
+    }
+
+    @Test func `magnet and screw bosses`() async throws {
+        try await expectLite("lite_holes1", Self.lite(2, 1) { $0.compartmentsY = 1; $0.holeStyle = .magnet })
+        try await expectLite("lite_holes2", Self.lite(2, 1) { $0.compartmentsY = 1; $0.holeStyle = .magnetAndScrew })
+    }
+
+    @Test func `the floor follows the bottom thickness`() async throws {
+        try await expectLite("lite_bottom2", Self.lite(2, 2) { $0.bottomThickness = 2 })
+        try await expectLite("lite_bottom04", Self.lite(1, 1, 3) { Self.onePerCell(&$0); $0.bottomThickness = 0.4 })
+        try await expectLite("lite_bottom5", Self.lite(1, 1, 3) { Self.onePerCell(&$0); $0.bottomThickness = 5 })
+    }
+
+    @Test func `a floor under 0.3935 mm is the shrunken foot's bottom`() async throws {
+        // Q32: unvalidated, as the page starts at 0.4
+        try await expectLite("lite_bottom0", Self.lite(1, 1, 3) { Self.onePerCell(&$0); $0.bottomThickness = 0 })
+        let zero = try refs.metrics("lite_bottom0"), almost = try refs.metrics("lite_bottom039")
+        #expect(abs(zero.volume - almost.volume) <= 1e-9 * zero.volume)
+    }
+
+    @Test func `the removed lip stays in the original and does nothing in units`() async throws {
+        // Q31: the original keeps the lip and, in units, the height: the same bin as the regular lip
+        let original = Self.lite(1, 1, 6, .openSCADOriginal) { Self.onePerCell(&$0); $0.lipStyle = .removed }
+        try await expectLite("lite_lip1_units", original)
+        let a = try refs.metrics("lite_lip1_units"), b = try refs.metrics("lite_1x1x6_div1")
+        #expect(abs(a.volume - b.volume) <= 1e-9 * a.volume)
+    }
+
+    @Test func `the removed lip goes in the port`() async throws {
+        let port = Self.lite(1, 1, 6) { Self.onePerCell(&$0); $0.lipStyle = .removed }
+        try await expectLite("lite_lip1_units_fixed", port)
+        #expect(abs(LiteDesign(port).topHeight - 42) < 1e-9)
+    }
+
+    /// `gridx=2 gridy=1 divx=2 divy=1 gridz_define=2 gridz=40` with `style_lip = lip`.
+    static func lipMode2(_ lip: LipStyle, _ base: LiteConfiguration) -> LiteConfiguration {
+        lite(2, 1, 40, base) { $0.compartmentsY = 1; $0.lipStyle = lip; $0.heightMode = .externalMillimeters }
+    }
+
+    @Test func `the height-keeping removed lip in the original and in the port`() async throws {
+        let original = Self.lipMode2(.removedKeepHeight, .openSCADOriginal)
+        try await expectLite("lite_lip2_mode2", original)
+        #expect(abs(LiteDesign(original).topHeight - 47.096) < 1e-9)
+        let port = Self.lipMode2(.removedKeepHeight, LiteConfiguration())
+        try await expectLite("lite_lip2_mode2_fixed", port)
+        #expect(abs(LiteDesign(port).topHeight - 43.548) < 1e-9)
+    }
+
+    @Test func `the removed lip in overall millimeters`() async throws {
+        let port = Self.lipMode2(.removed, LiteConfiguration())
+        try await expectLite("lite_lip1_mode2_fixed", port)
+        #expect(abs(LiteDesign(port).topHeight - 36.452) < 1e-9)
+    }
+
+    @Test func `the lip patch changes nothing for a regular lip`() async throws {
+        let c = Self.lite(2, 1, 3) { $0.compartmentsY = 1 }
+        try await expectLite("lite_2x1x3_div2x1", c)
+        try await expectLite("lite_lip0_patched", c)
+        let a = try refs.metrics("lite_2x1x3_div2x1"), b = try refs.metrics("lite_lip0_patched")
+        #expect(abs(a.volume - b.volume) <= 1e-9 * a.volume)
+    }
+
+    @Test func `a bin too short for tabs`() async throws {
+        // Q26: zsmall, so no tabs at 2 units
+        try await expectLite("lite_short", Self.lite(2, 1, 2))
+    }
+
+    @Test func `full tabs`() async throws {
+        try await expectLite("lite_tab0", Self.lite(3, 3) { $0.tabStyle = .full })
+    }
+
+    @Test func `no tabs`() async throws {
+        try await expectLite("lite_tab5", Self.lite(3, 3) { $0.tabStyle = .none })
+    }
+
+    @Test func `a partial center tab`() async throws {
+        try await expectLite("lite_2x2x6_div1x1_tab3", Self.lite(2, 2) { Self.onePerCell(&$0); $0.tabStyle = .center })
+    }
+
+    @Test func `auto tabs on the left, in the center and on the right`() async throws {
+        // A FULL_PRECISION reference: against the float32 STL the rounding alone gives 0.0457 mm^3
+        try await expectLite("lite_6x1x6_div3x1_auto", Self.lite(6, 1) { $0.compartmentsX = 3; $0.compartmentsY = 1 })
+    }
+
+    @Test func `bosses only at the corners`() async throws {
+        try await expectLite("lite_corners", Self.lite(3, 3) { $0.holeStyle = .magnetAndScrew; $0.onlyCorners = true })
+    }
+
+    @Test func `only corners without a hole style cuts magnet holes`() async throws {
+        // Q22: unvalidated; the page offers Only corners only for hole styles 1 to 3
+        try await expectLite("lite_corners_style0", Self.lite(2, 2) { $0.holeStyle = .none; $0.onlyCorners = true })
+    }
+
+    @Test func `half a cell wide`() async throws {
+        try await expectLite("lite_half_0_5", Self.lite(0.5, 1, 3, configure: Self.onePerCell))
+    }
+
+    @Test func `four compartments in half a cell`() async throws {
+        try await expectLite("lite_0_5x0_5x2_div2x2", Self.lite(0.5, 0.5, 2))
+    }
+
+    @Test func `sub-divided feet and their hollows`() async throws {
+        // Q4: the magnet holes sit outside the sub-feet, so only the hollows show
+        let c = Self.lite(1, 1, 3) {
+            Self.onePerCell(&$0); $0.baseDivisionX = .two; $0.baseDivisionY = .two; $0.holeStyle = .magnet
+        }
+        try await expectLite("lite_divbase2_holes1", c)
+    }
+
+    @Test func `internal millimeters with snap`() async throws {
+        let c = Self.lite(2, 1, 20) { $0.compartmentsY = 1; $0.heightMode = .internalMillimeters; $0.snapHeight = true }
+        try await expectLite("lite_mm1_snap", c)
+    }
+
+    @Test func `four compartments per cell under full tabs stay open`() async throws {
+        // Q35: no scoop, so the spanning tab of the standard bin's Q30 closes nothing
+        let c = Self.lite(1, 1) { $0.compartmentsX = 4; $0.compartmentsY = 4; $0.tabStyle = .full }
+        try await expectLite("lite_1x1x6_div4x4_full", c)
+        #expect(try await Self.shells(c) == 1)
+    }
+
+    @Test func `five compartments per cell close pockets as in the original`() async throws {
+        // Q28: unvalidated; the page allows at most 4 per cell, so validation keeps this out of range.
+        // The reference mesh has 3 shells (/tmp/lite-tools/shells.py on
+        // Reference/stl/lite_1x1x6_div5x5.stl).
+        let c = Self.lite(1, 1) { $0.compartmentsX = 5; $0.compartmentsY = 5 }
+        #expect(try await Self.shells(c) > 1)
+        // Known divergence: in each end column, fillet_cutter(1)'s extrusion has a negative length
+        // (xlen - v_cut_lip - 2 * r_f2 = -0.286 mm). OpenSCAD's minkowski() with that empty child
+        // returns the bare sphere, so each of the 10 end-column compartments gets a sphere of r_f2 at
+        // its back edge at z = 7.2, notching the floor. BlockCutter leaves the empty group out. The
+        // 10 spheres account for 632.7 of the 655.6 mm^3 the bin's cutters differ by; the remaining
+        // 22.9 mm^3, at the back row next to the wall, is unexplained. If BlockCutter reproduces the
+        // spheres, this block reports that the known issue was not recorded.
+        await withKnownIssue("Q28: OpenSCAD's bare sphere for an empty cutter piece is not ported") {
+            try await expectLite("lite_1x1x6_div5x5", c)
+            #expect(try await Self.shells(c) == 3)
+        }
+    }
+
+    @Test func `no compartments in the original is the solid standard bin`() async throws {
+        // Q8: the page needs at least one compartment per axis
+        var solid = BinConfiguration()
+        solid.gridX = 1; solid.gridY = 1; solid.gridZ = 3; solid.interior = .solid; solid.holeStyle = .none
+        try await expect("lite_divx0", BinDesign(solid).geometry(cornerSegments: 16))
+    }
 }

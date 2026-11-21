@@ -5,6 +5,9 @@ import GridfinityRebuilt
 public enum LiteTallCut: Sendable, Hashable {
     /// The cutters themselves: `cutEqual` in a bin `height(20, 0)` tall, moved down `4 * h_base`.
     case cutters
+    /// Each tall cutter's straight middle section as an extrusion (`TallCutterSection`): the same
+    /// solid between z = -1 and 11.25, without the cutters' hulls.
+    case prism
 }
 
 /// A lite bin built from a `LiteConfiguration`.
@@ -39,6 +42,10 @@ public struct LiteDesign: Sendable {
     /// The tall cut the page uses, chosen by the benchmark
     /// (docs/superpowers/notes/2026-11-21-lite-build-times.md).
     public static let productionTallCut = LiteTallCut.cutters
+
+    /// The height range of the prism tall cut: from under the core's lowest floor (0.3935) to above
+    /// the slab's top (`2 * h_base + d_clear`), inside the tall cutters' straight part (from -7.2).
+    static let prismRange = -1.0...(2 * Dimensions.standard.hBase + Dimensions.standard.dClear + 1)
 
     /// `$dh`: `height(gridz, gridz_define, style_lip, enable_zsnap)`.
     public var storageHeight: Double {
@@ -144,6 +151,9 @@ public struct LiteDesign: Sendable {
         switch construction {
         case .cutters:
             return compartments(in: tallBin(fillets: fillets)).translated(z: -4 * d.hBase)
+        case .prism:
+            let tall = tallBin(fillets: fillets)
+            return TallCutterSection(bin: tall, countX: c.compartmentsX, countY: c.compartmentsY, z: Self.prismRange)
         }
     }
 

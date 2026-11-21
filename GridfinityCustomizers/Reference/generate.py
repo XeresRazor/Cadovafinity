@@ -473,6 +473,16 @@ for _name, _defines in {
 LITE_CASES["lite_holes3"] = _LITE_PIECES
 CASES["lite_holes3"] = _LITE_PIECES
 
+# The tall bin's cutters cut to z = -1...11.25 (Q33), for the prism tall cut.
+for _name, _defines in {
+    "lite_piece_tall_section": _LITE_PIECES + ['case="tall_section"'],
+    "lite_piece_tall_section_partial": ['gridx=2', 'gridy=2', 'divx=1', 'divy=1', 'style_tab=3', 'case="tall_section"'],
+    # The page's sphere count, odd, so the shadow is not symmetric (a later -D overrides $fn=64)
+    "lite_piece_tall_section_fn45": ['gridx=1', 'gridy=1', 'divx=1', 'divy=1', 'case="tall_section"', '$fn=45'],
+}.items():
+    CASES[_name] = _defines
+    LITE_PIECE_CASES.add(_name)
+
 # gridfinity-rebuilt-lite.scad's top-level model call, removed by lite_defs_scad().
 LITE_TOP_LEVEL = (
     'color("tomato")\n'

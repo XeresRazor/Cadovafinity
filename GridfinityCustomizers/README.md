@@ -11,6 +11,7 @@ planned.
   `BinLimits`).
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
 - `gridfinity-bin`, the executable: the standard bin customizer page's project.
+- `gridfinity-vase`, the executable: the spiral vase customizer page's project.
 
 ## The baseplate page
 
@@ -178,6 +179,10 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
 - A tab removed whenever compartments are shallow, instead of the Y limit: it keeps more
   compartments but drops a tab style the user chose; the limit keeps the tabs, as the label is the
   reason to choose a tab style.
+## The spiral vase page
+
+A port of `gridfinity-spiral-vase.scad`, with two models, "Vase bin" and "Vase base", for a
+slicer's spiral vase mode. The controls table is added with the page itself.
 
 ## License and credits
 
@@ -224,6 +229,8 @@ bin) are skipped unless `GRIDFINITY_BENCH=1` is set. The bin's limits come from 
 
 The reference harness runs the original OpenSCAD baseplate file (and, for cases named `bins_*`,
 `gridfinity-rebuilt-bins.scad`) and records each case's volume and
+The reference harness runs the original OpenSCAD baseplate file (and also
+`gridfinity-spiral-vase.scad`) and records each case's volume and
 bounding box in `Reference/reference.json`, plus an STL per case. OpenSCAD is required, and the
 original source is expected at `../../Lidded Bins/gridfinity-rebuilt-openscad/` relative to this
 directory.

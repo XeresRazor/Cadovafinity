@@ -17,6 +17,9 @@ imports such a mesh, Manifold's topology cleanup can collapse vertices next to t
 change the solid. With float32 coordinates the slivers collapse to exact duplicates and the import
 keeps the solid. Cases in FULL_PRECISION keep the unrounded file instead.
 
+The script also runs gridfinity-spiral-vase.scad directly with -D overrides (VASE_CASES) and
+through a definitions wrapper that removes its top-level model call (VASE_DEFS_CASES).
+
 Usage: python3 -I Reference/generate.py [case ...]   (default: all cases)
 """
 import json
@@ -30,6 +33,38 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-rebuilt-baseplate.scad").resolve()
 BINS_SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-rebuilt-bins.scad").resolve()
+VASE_SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-spiral-vase.scad").resolve()
+
+# Spiral vase cases that run the original file with -D defines. Name -> defines.
+VASE_CASES = {
+    "vase_default": [],
+}
+
+# Spiral vase module cases. They run Reference/generated/vase-defs.scad (vase_defs_scad()): the
+# vase source without its top-level model call, with a selector appended. Name -> (selector, defines).
+VASE_DEFS_CASES = {}
+
+# Cases from a patched copy of the vase file (vase_patched_scad(), Task 13). Name -> defines.
+VASE_PATCHED = {}
+
+# Cases with a scad text of their own, written to Reference/generated/<name>.scad. Name -> text.
+CALIBRATION_CASES = {}
+
+# Cross-sections recorded with a case (Task 3): name -> [(z, [(axis, at, from, to), ...]), ...].
+SECTIONS = {}
+
+# The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
+VASE_TOP_LEVEL = (
+    'color("tomato")\n'
+    'if (type != 0) gridfinityBaseVase(); // Generate a single base\n'
+    'else gridfinityVase(); // Generate the bin\n'
+)
+VASE_INCLUDE = "include <gridfinity-rebuilt-utility.scad>"
+
+# The module selector appended to the wrapper; `case` is set with -D. Later tasks add lines.
+VASE_SELECTOR = """
+case = "";
+"""
 OUT = HERE / "reference.json"
 GENERATED_DIR = HERE / "generated"
 STL_DIR = HERE / "stl"
@@ -181,6 +216,55 @@ def lipfix_scad():
     return out
 
 
+def vase_text(text):
+    """The vase source with its include made absolute, so a copy in Reference/generated works."""
+    return replace_once(text, VASE_INCLUDE, f"include <{VASE_SCAD.parent / 'gridfinity-rebuilt-utility.scad'}>")
+
+
+def vase_defs_scad():
+    """Writes Reference/generated/vase-defs.scad and returns its path."""
+    text = vase_text(replace_once(VASE_SCAD.read_text(), VASE_TOP_LEVEL, ""))
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / "vase-defs.scad"
+    out.write_text(text + VASE_SELECTOR)
+    return out
+
+
+def calibration_scad(name):
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / f"{name}.scad"
+    out.write_text(CALIBRATION_CASES[name])
+    return out
+
+
+def is_vase(name):
+    return name in VASE_CASES or name in VASE_DEFS_CASES or name in VASE_PATCHED
+
+
+def case_source(name):
+    """The scad file and the -D defines of a case."""
+    if name in VASE_CASES:
+        return VASE_SCAD, VASE_CASES[name]
+    if name in VASE_DEFS_CASES:
+        selector, defines = VASE_DEFS_CASES[name]
+        return vase_defs_scad(), [f'case="{selector}"', *defines]
+    if name in VASE_PATCHED:
+        return vase_patched_scad(), VASE_PATCHED[name]
+    if name in CALIBRATION_CASES:
+        return calibration_scad(name), []
+    if name in DEFS_CASES:
+        return defs_scad(), CASES[name]
+    if name in LIPFIX_CASES:
+        return lipfix_scad(), CASES[name]
+    if name in BIN_CASES:
+        return BINS_SCAD, CASES[name]
+    return SCAD, CASES[name]
+
+
+def all_cases():
+    return [*CASES, *VASE_CASES, *VASE_DEFS_CASES, *VASE_PATCHED, *CALIBRATION_CASES]
+
+
 def parse_ascii_stl(path):
     verts = []
     for line in path.read_text().splitlines():
@@ -213,16 +297,9 @@ def round_stl_to_float32(path):
 
 
 def run_case(name, scad=None, stl=None):
-    if scad is None:
-        if name in DEFS_CASES:
-            scad = defs_scad()
-        elif name in LIPFIX_CASES:
-            scad = lipfix_scad()
-        elif name in BIN_CASES:
-            scad = BINS_SCAD
-        else:
-            scad = SCAD
-    defines = [arg for d in CASES[name] for arg in ("-D", d)]
+    source, case_defines = case_source(name)
+    scad = scad or source
+    defines = [arg for d in case_defines for arg in ("-D", d)]
     STL_DIR.mkdir(exist_ok=True)
     stl = stl or STL_DIR / f"{name}.stl"
     start = time.monotonic()
@@ -240,13 +317,16 @@ def run_case(name, scad=None, stl=None):
         )
     print(f"{name}: OpenSCAD took {time.monotonic() - start:.1f}s", file=sys.stderr)
     metrics = parse_ascii_stl(stl)
+    if is_vase(name):
+        # The Swift tests build their configuration from these (VaseTestSupport.swift).
+        metrics["defines"] = list(case_defines)
     if name not in FULL_PRECISION:
         round_stl_to_float32(stl)
     return metrics
 
 
 def main():
-    names = sys.argv[1:] or list(CASES)
+    names = sys.argv[1:] or all_cases()
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     for name in names:
         data[name] = run_case(name)

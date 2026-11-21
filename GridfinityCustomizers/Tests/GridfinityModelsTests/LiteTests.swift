@@ -258,6 +258,69 @@ struct LiteTests {
         try await expectLite("lite_divbase2_holes1", c)
     }
 
+    @Test func `holes on half cells need Only corners or base division 1`() async throws {
+        // Q4: with Auto the 1.5 cell axis has half-cell feet, whose holes (13 mm from each foot's
+        // center) fall outside them, so the slit holes give the bin without holes
+        let c = Self.lite(1.5, 1, 3) { Self.onePerCell(&$0); $0.holeStyle = .magnetAndScrewSlit }
+        try await expectLite("lite_1_5x1x3_holes3", c)
+        try await expectLite("lite_1_5x1x3_holes0", Self.lite(1.5, 1, 3, configure: Self.onePerCell))
+        var corners = c; corners.onlyCorners = true
+        try await expectLite("lite_1_5x1x3_holes3_corners", corners)
+        var whole = c; whole.baseDivisionX = .one
+        try await expectLite("lite_1_5x1x3_holes3_div1", whole)
+        let holes = try refs.metrics("lite_1_5x1x3_holes3"), none = try refs.metrics("lite_1_5x1x3_holes0")
+        #expect(abs(holes.volume - none.volume) <= 1e-9 * none.volume)
+        for name in ["lite_1_5x1x3_holes3_corners", "lite_1_5x1x3_holes3_div1"] {
+            #expect(try abs(refs.metrics(name).volume - none.volume) > 100, "\(name)")
+        }
+    }
+
+    @Test func `snap changes a units height with the lip removed and the height kept`() async throws {
+        // 7 * 6 + h_lip = 45.548 is not a multiple of 7, so snap rounds it up to 49
+        let c = Self.lite(1, 1) { Self.onePerCell(&$0); $0.lipStyle = .removedKeepHeight }
+        try await expectLite("lite_lip2_units_fixed", c)
+        var snapped = c; snapped.snapHeight = true
+        try await expectLite("lite_lip2_units_snap_fixed", snapped)
+        #expect(LiteDesign(c).snapChangesHeight && abs(LiteDesign(snapped).topHeight - 49) < 1e-9)
+        for lip in [LipStyle.regular, .removed] {
+            #expect(!LiteDesign(Self.lite(1, 1) { $0.lipStyle = lip }).snapChangesHeight, "\(lip)")
+        }
+    }
+
+    @Test(arguments: stride(from: 0.5, through: 4, by: 0.5).map { $0 })
+    func `base division changes the feet only on a half cell axis`(_ g: Double) async throws {
+        // Auto is 1 on a whole number of cells, so the base and the core are the same with 1
+        let auto = Self.lite(g, 1), one = Self.lite(g, 1) { $0.baseDivisionX = .one }
+        let a = try await measure(Union { LiteDesign(auto).base(); LiteDesign(auto).core().translated(z: 20) })
+        let b = try await measure(Union { LiteDesign(one).base(); LiteDesign(one).core().translated(z: 20) })
+        let differs = abs(a.volume - b.volume) > 1e-6 * a.volume
+        #expect(differs == LiteDesign(auto).baseDivisionXChangesPart)
+        #expect(differs == (g.rounded(.down) != g))
+        #expect(LiteDesign(Self.lite(1, g)).baseDivisionYChangesPart == differs)
+    }
+
+    @Test func `only corners changes the holes except on a 1 x 1 bin`() async throws {
+        // On 1 x 1 the four corner holes, (g - 1) * 42 + 26 apart, are the foot's own
+        for (gx, gy, changes) in [(1.0, 1.0, false), (1, 2, true), (2, 1, true), (0.5, 0.5, true), (1, 0.5, true), (1.5, 1.5, true)] {
+            let plain = Self.lite(gx, gy) { $0.holeStyle = .magnetAndScrew }
+            let corners = Self.lite(gx, gy) { $0.holeStyle = .magnetAndScrew; $0.onlyCorners = true }
+            let a = try await measure(Union { LiteDesign(plain).base(); LiteDesign(plain).core().translated(z: 20) })
+            let b = try await measure(Union { LiteDesign(corners).base(); LiteDesign(corners).core().translated(z: 20) })
+            #expect((abs(a.volume - b.volume) > 1e-6 * a.volume) == changes, "\(gx) x \(gy)")
+            #expect(LiteDesign(plain).onlyCornersChangesPart == changes, "\(gx) x \(gy)")
+            var one = plain; one.baseDivisionX = .one; one.baseDivisionY = .one
+            #expect(LiteDesign(one).onlyCornersChangesPart == changes, "\(gx) x \(gy), base division 1")
+        }
+        // Unvalidated base division 2 splits the 1 x 1 foot into four with no holes of their own (Q4)
+        let split = Self.lite(1, 1) { $0.holeStyle = .magnetAndScrew; $0.baseDivisionX = .two; $0.baseDivisionY = .two }
+        let splitCorners = Self.lite(1, 1) {
+            $0.holeStyle = .magnetAndScrew; $0.baseDivisionX = .two; $0.baseDivisionY = .two; $0.onlyCorners = true
+        }
+        let a = try await measure(LiteDesign(split).base()), b = try await measure(LiteDesign(splitCorners).base())
+        #expect(abs(a.volume - b.volume) > 1e-6 * a.volume)
+        #expect(LiteDesign(split).onlyCornersChangesPart)
+    }
+
     @Test func `internal millimeters with snap`() async throws {
         let c = Self.lite(2, 1, 20) { $0.compartmentsY = 1; $0.heightMode = .internalMillimeters; $0.snapHeight = true }
         try await expectLite("lite_mm1_snap", c)
@@ -268,6 +331,24 @@ struct LiteTests {
         let c = Self.lite(1, 1) { $0.compartmentsX = 4; $0.compartmentsY = 4; $0.tabStyle = .full }
         try await expectLite("lite_1x1x6_div4x4_full", c)
         #expect(try await Self.shells(c) == 1)
+    }
+
+    @Test func `center tabs on shallow compartments are kept to one piece`() async throws {
+        // Q35: the original leaves loose tabs and divider slivers (3x1x6 with 2 x 3: two tabs and two
+        // slivers; 1.5x1.5x12 with 1 x 4: three tabs). validated() lowers the compartments along Y
+        // to 2 and 3, and the page's build is one piece.
+        let cases: [(LiteConfiguration, Int, Int)] = [
+            (Self.lite(3, 1) { $0.compartmentsX = 2; $0.compartmentsY = 3; $0.tabStyle = .center }, 5, 2),
+            (Self.lite(1.5, 1.5, 12) { $0.compartmentsX = 1; $0.compartmentsY = 4; $0.tabStyle = .center }, 4, 3),
+        ]
+        for (c, original, rows) in cases {
+            #expect(try await Self.shells(c) == original, "\(c.gridX)x\(c.gridY)")
+            let v = c.validated()
+            #expect(v.compartmentsY == rows)
+            let design = LiteDesign(v)
+            let g = design.geometry(fillets: LiteDesign.productionFillets, tallCut: design.productionTallCut)
+            #expect(try await ModelFileGenerator.evaluate { await $0.components(of: g).count } == 1, "\(c.gridX)x\(c.gridY)")
+        }
     }
 
     @Test func `five compartments per cell close pockets as in the original`() async throws {

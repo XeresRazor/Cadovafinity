@@ -3,17 +3,19 @@ import GridfinityRebuilt
 
 /// The ranges the lite bin page offers. `validated()` keeps every configuration inside them. The
 /// maxima come from the build-time benchmark in docs/superpowers/notes/2026-11-21-lite-build-times.md
-/// (release build, CPU time as the guide to a single-threaded browser build; the rule is under 5 s
-/// of native CPU time for every configuration in range, at most 4.3 s for the slowest). The
-/// limits are provisional: native CPU time stands in for the browser, which is not yet timed.
-/// The slowest in range, 3.5 x 3.5 x 12 with 4 x 4 compartments, slit holes and a 5 mm floor,
-/// takes 4.4 to 4.7 s CPU to build and 4.8 to 4.9 s to download (0.6 s wall).
+/// (release build, CPU time as the guide to a single-threaded browser build). The rule is under
+/// 5 s of native CPU time for every configuration in range, and it is provisional: native CPU
+/// time stands in for the browser, which is not yet timed. The slowest in range, 3.5 x 3.5 x 12
+/// with 4 x 4 compartments, slit holes and a 5 mm floor, takes 4.4 to 4.7 s CPU to build and 4.8
+/// to 4.9 s to download (0.6 s wall) on a quiet machine, and up to 5.3 s under load.
 ///
-/// An OpenSCAD sweep of the ranges' corners on the patched copy of gridfinity-rebuilt-lite.scad
-/// (404 configurations: 1 to 4 compartments per cell on both axes under every tab style, half
-/// cells, every lip style at the lowest height of every height style, the thinnest and thickest
-/// floor against every hole style, only corners and base division 2) gives one shell in every
-/// case: no closed pocket and no loose piece.
+/// Every configuration in range is one piece. Center tabs on compartments over 53.2 mm wide
+/// leave loose tabs and divider slivers in shallow compartments, in the original too, so
+/// `validated()` keeps such compartments at least `LiteDesign.centerTabMinimumDepth` deep (Q35).
+/// The page's output was swept for loose pieces and closed pockets over every tab style and lip
+/// style, heights 2 to 12 units and overall heights 14 to 84 mm, and every compartment count
+/// along Y on grids half a cell to two cells deep, with compartments over 53.2 mm wide and narrow
+/// ones (docs/superpowers/notes/2026-11-21-lite-build-times.md, "Loose pieces").
 public struct LiteLimits: Sendable {
     /// Grid cells per axis, in steps of half a cell. The size is limited by time: each foot is built
     /// twice (the base and the shrunken core), so the cost follows the number of feet, and a half
@@ -40,10 +42,11 @@ public struct LiteLimits: Sendable {
 
     /// Compartments per axis (divx, divy), at least 1 (Q8) and at most `compartmentsPerCell` per
     /// grid cell (Q28: 5 x 5 in one cell leaves closed pockets). The lite file has no scoop, so a
-    /// tab across the compartment closes no pocket at any count up to 4 per cell (Q35): there is no
-    /// lower cap along Y. The maximum is limited by time: the bin and the tall bin each build the
-    /// filleted cutters: 8 x 8 takes over 5 s CPU on every grid from 2.5 x 2.5 up (5.2 s on 3 x 3),
-    /// and 5 x 5 on the slowest grid 5.3 s to download.
+    /// tab across the compartment closes no pocket (Q35). Center tabs narrower than the compartment
+    /// need compartments at least `LiteDesign.centerTabMinimumDepth` (18.7 mm) deep when there is
+    /// more than one row, which allows 2 per cell along Y (Q35). The maximum is limited by time:
+    /// the bin and the tall bin each build the filleted cutters: 8 x 8 takes over 5 s CPU on every
+    /// grid from 2.5 x 2.5 up (5.2 s on 3 x 3), and 5 x 5 on the slowest grid 5.3 s to download.
     public static let compartments = 1...4
     public static let compartmentsPerCell = 4
     /// The floor under the hollow (bottom_layer), in mm. Under 0.3935 mm the shrunken foot's own
@@ -68,9 +71,10 @@ public extension LiteConfiguration {
     /// Grid sizes are rounded to half cells. The height is clamped to its mode's range; with the
     /// lip removed in the overall-height mode the original subtracts the lip (Q2), so the minimum is
     /// raised by `h_lip` and every bin keeps a storage height of at least 9 mm. Compartments are at
-    /// least 1 (Q8) and at most four per grid cell (Q28). The bottom thickness is clamped to
-    /// 0.4...5 (Q32). Only corners is kept only with a hole style (Q22). A base division above
-    /// `LiteLimits.baseDivision` is lowered to it.
+    /// least 1 (Q8) and at most four per grid cell (Q28), and fewer along Y where center tabs would
+    /// leave loose pieces (Q35, `LiteDesign.centerTabsLeaveLoosePieces`). The bottom thickness is
+    /// clamped to 0.4...5 (Q32). Only corners is kept only with a hole style (Q22). A base division
+    /// above `LiteLimits.baseDivision` is lowered to it.
     func validated() -> LiteConfiguration {
         var c = self
         let step = LiteLimits.gridStep
@@ -86,6 +90,8 @@ public extension LiteConfiguration {
 
         c.compartmentsX = clamp(c.compartmentsX, Self.compartmentRange(cells: c.gridX))
         c.compartmentsY = clamp(c.compartmentsY, Self.compartmentRange(cells: c.gridY))
+        // Q35: center tabs on shallow compartments leave loose pieces
+        while c.compartmentsY > 1 && LiteDesign(c).centerTabsLeaveLoosePieces { c.compartmentsY -= 1 }
         c.bottomThickness = clamp(c.bottomThickness, LiteLimits.bottomThickness)
 
         if c.baseDivisionX.rawValue > LiteLimits.baseDivision.rawValue { c.baseDivisionX = LiteLimits.baseDivision }

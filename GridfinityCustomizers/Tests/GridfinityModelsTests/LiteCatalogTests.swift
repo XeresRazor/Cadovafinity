@@ -66,15 +66,19 @@ import Foundation
     }
 
     /// The catalogs that together list every parameter: the default one (7 mm units, no holes),
-    /// one for each millimeter height style, and one with magnet holes.
+    /// one for each millimeter height style, one with magnet holes and one 1.5 x 1.5 cells (the
+    /// base divisions).
     static func allCatalogs() throws -> [Model] {
         let first = try bin()
         let heightStyle = try #require(first.parameter("Height style")).key
         let holes = try #require(first.parameter("Holes")).key
+        let gridX = try #require(first.parameter("Grid width")).key
+        let gridY = try #require(first.parameter("Grid depth")).key
         return [first,
                 try bin([heightStyle: BinHeightStyle.internalHeight.parameterString]),
                 try bin([heightStyle: BinHeightStyle.externalHeight.parameterString]),
-                try bin([holes: LiteHoleStyle.magnet.parameterString])]
+                try bin([holes: LiteHoleStyle.magnet.parameterString]),
+                try bin([gridX: "1.5", gridY: "1.5"])]
     }
 
     /// The parameter keys by label, from all the catalogs.
@@ -85,7 +89,8 @@ import Foundation
 
     static let base = ["Grid width", "Grid depth", "Height style", "Height", "Lip style",
                        "Compartments X", "Compartments Y", "Tab style"]
-    static let tail = ["Holes", "Base division X", "Base division Y", "Bottom thickness", "Color"]
+    /// The default bin (3 x 3 cells, whole cells on both axes) lists no base division.
+    static let tail = ["Holes", "Bottom thickness", "Color"]
 
     @Test func `one model with the page metadata and the credits`() throws {
         let catalog = try Self.catalog()
@@ -135,18 +140,94 @@ import Foundation
     @Test func `the controls follow the height style`() throws {
         let keys = try Self.keys()
         let style = try #require(keys["Height style"])
-        func expected(_ heights: [String]) -> [String] {
-            ["Grid width", "Grid depth", "Height style"] + heights
-                + ["Lip style", "Compartments X", "Compartments Y", "Tab style"] + Self.tail
+        func expected(_ height: String, snap: Bool) -> [String] {
+            ["Grid width", "Grid depth", "Height style", height, "Lip style"] + (snap ? ["Snap to 7 mm"] : [])
+                + ["Compartments X", "Compartments Y", "Tab style"] + Self.tail
         }
         let units = try Self.bin([style: BinHeightStyle.sevenMillimeterUnits.parameterString])
-        #expect(units.labels == expected(["Height"]))
+        #expect(units.labels == expected("Height", snap: false))
         let inside = try Self.bin([style: BinHeightStyle.internalHeight.parameterString])
-        #expect(inside.labels == expected(["Internal height", "Snap to 7 mm"]))
+        #expect(inside.labels == expected("Internal height", snap: true))
         let overall = try Self.bin([style: BinHeightStyle.externalHeight.parameterString])
-        #expect(overall.labels == expected(["Overall height", "Snap to 7 mm"]))
+        #expect(overall.labels == expected("Overall height", snap: true))
         // The two millimeter styles share one Snap to 7 mm
         #expect(inside.parameter("Snap to 7 mm")?.key == overall.parameter("Snap to 7 mm")?.key)
+    }
+
+    @Test(arguments: BinLipStyle.allCases)
+    func `snap to 7 mm is listed in units only for the height-keeping removed lip`(_ lip: BinLipStyle) throws {
+        // In units the height is 7 * gridz, a multiple of 7, unless the lip is removed and the
+        // height kept (7 * gridz + h_lip)
+        let keys = try Self.keys()
+        let model = try Self.bin([try #require(keys["Lip style"]): lip.parameterString])
+        let listed = model.labels.contains("Snap to 7 mm")
+        #expect(listed == (lip == .removedKeepHeight), "\(lip)")
+        if listed {
+            let i = try #require(model.labels.firstIndex(of: "Lip style"))
+            #expect(model.labels[i + 1] == "Snap to 7 mm")
+        }
+        var input = LiteInput.defaults
+        input.lipStyle = lip
+        #expect(LiteDesign(input.configuration).snapChangesHeight == listed)
+    }
+
+    @Test func `snap to 7 mm in units changes the download's height`() throws {
+        let keys = try Self.keys()
+        let lip = try #require(keys["Lip style"]), snap = try #require(keys["Snap to 7 mm"])
+        func top(_ values: [String: String]) throws -> Double {
+            let directory = try Self.temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try Self.run(["model": "Lite bin", "output": directory.path, "values": values], in: directory)
+            return try CatalogTests.meshBounds(of: directory.appending(path: "Lite bin.3mf")).1[2]
+        }
+        let kept = BinLipStyle.removedKeepHeight.parameterString
+        // 6 units: 42 + 3.548 = 45.548 mm, snapped to 49
+        #expect(abs(try top([lip: kept]) - 45.548) < 1e-3)
+        #expect(abs(try top([lip: kept, snap: "true"]) - 49) < 1e-3)
+    }
+
+    @Test func `base division is listed only along an axis that ends in a half cell`() throws {
+        let keys = try Self.keys()
+        let gridX = try #require(keys["Grid width"]), gridY = try #require(keys["Grid depth"])
+        for gx in stride(from: 0.5, through: 4, by: 0.5) {
+            for gy in [1.0, 1.5] {
+                let model = try Self.bin([gridX: String(gx), gridY: String(gy)])
+                var c = LiteInput.defaults
+                c.gridX = gx; c.gridY = gy
+                let design = LiteDesign(c.configuration)
+                let half = { (g: Double) in g.rounded(.down) != g }
+                #expect(model.labels.contains("Base division X") == half(gx), "\(gx) x \(gy)")
+                #expect(model.labels.contains("Base division Y") == half(gy), "\(gx) x \(gy)")
+                #expect(design.baseDivisionXChangesPart == half(gx) && design.baseDivisionYChangesPart == half(gy))
+            }
+        }
+        let both = try Self.bin([gridX: "1.5", gridY: "0.5"])
+        #expect(both.labels.suffix(5) == ["Holes", "Base division X", "Base division Y", "Bottom thickness", "Color"])
+    }
+
+    @Test func `only corners is not listed on a 1 x 1 bin`() throws {
+        let keys = try Self.keys()
+        let gridX = try #require(keys["Grid width"]), gridY = try #require(keys["Grid depth"])
+        let holes = try #require(keys["Holes"])
+        let magnet = LiteHoleStyle.magnetAndScrew.parameterString
+        for (gx, gy, listed) in [("1", "1", false), ("1", "2", true), ("2", "1", true), ("0.5", "0.5", true),
+                                 ("1", "0.5", true), ("1.5", "1", true), ("3", "3", true)] {
+            let model = try Self.bin([gridX: gx, gridY: gy, holes: magnet])
+            #expect(model.labels.contains("Only corners") == listed, "\(gx) x \(gy)")
+        }
+    }
+
+    @Test func `tab style is listed on a short bin with shallow compartments`() throws {
+        // 2 units has no tabs, but compartments under the tall cutters' threshold take the tall
+        // bin's tab pieces into the hollow (LiteDesign.tabStyleChangesPart)
+        let keys = try Self.keys()
+        let height = try #require(keys["Height"]), gridX = try #require(keys["Grid width"])
+        let gridY = try #require(keys["Grid depth"]), countY = try #require(keys["Compartments Y"])
+        for (gy, ny, listed) in [("0.5", "2", true), ("1", "2", true), ("1", "1", false), ("0.5", "1", false),
+                                 ("2", "3", false), ("2", "4", true)] {
+            let model = try Self.bin([height: "2", gridX: "1", gridY: gy, countY: ny])
+            #expect(model.labels.contains("Tab style") == listed, "\(gy) / \(ny)")
+        }
     }
 
     @Test(arguments: LiteHoleStyle.allCases)

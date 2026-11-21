@@ -143,8 +143,9 @@ struct LiteValidationTests {
         #expect(c.validated().compartmentsY == 4)
     }
 
-    @Test func `tabs do not cap compartments along Y`() {
-        // Q35: without a scoop four per cell stay open under every tab, half a cell deep too
+    @Test func `narrow tabs do not cap compartments along Y`() {
+        // Q35: without a scoop four per cell stay open under every tab, half a cell deep too, and
+        // compartments up to 53.2 mm wide take no partial tab
         for tab in TabStyle.allCases {
             var c = LiteConfiguration(); c.gridX = 1; c.gridY = 1; c.compartmentsX = 4; c.compartmentsY = 4; c.tabStyle = tab
             #expect(c.validated().compartmentsY == 4 && c.validated().tabStyle == tab, "\(tab)")
@@ -152,6 +153,79 @@ struct LiteValidationTests {
             #expect(c.validated().compartmentsY == 1 && c.validated().tabStyle == tab, "\(tab) half")
             c.compartmentsY = 2
             #expect(c.validated().compartmentsY == 2 && c.validated().tabStyle == tab, "\(tab) half, 2")
+            c.gridX = 1.5; c.compartmentsX = 2
+            #expect(c.validated().compartmentsY == 2, "\(tab) 1.5 x 0.5, 2 x 2")
+        }
+    }
+
+    static func wide(_ gx: Double, _ gy: Double, _ gz: Double, _ nx: Int, _ ny: Int, _ tab: TabStyle,
+                     lip: LipStyle = .regular, _ base: LiteConfiguration = LiteConfiguration()) -> LiteConfiguration {
+        var c = base
+        c.gridX = gx; c.gridY = gy; c.gridZ = gz; c.compartmentsX = nx; c.compartmentsY = ny; c.tabStyle = tab
+        c.lipStyle = lip
+        return c
+    }
+
+    @Test func `center tabs on wide compartments keep them at least 18.7 mm deep`() {
+        // Q35: v_cut_tab + 2 r_f2 + 0.1 - d_div = 15.85 - 1.2 / tan(36) + 5.7 - 1.2
+        #expect(abs(LiteDesign.centerTabMinimumDepth - 18.6983) < 1e-4)
+        let cases: [(LiteConfiguration, Int)] = [
+            // The review's examples and the sweep's: more than 2 per cell along Y
+            (Self.wide(3, 1, 6, 2, 3, .center), 2),
+            (Self.wide(1.5, 1.5, 12, 1, 4, .center), 3),
+            (Self.wide(1.5, 1, 6, 1, 4, .center), 2),
+            (Self.wide(2, 1, 12, 1, 3, .center), 2),
+            (Self.wide(1.5, 0.5, 3, 1, 2, .center), 1),
+            (Self.wide(4, 1.5, 6, 3, 4, .center), 3),
+            // Auto: the middle column of three, and the last of two without the wall's lip
+            (Self.wide(4, 1, 6, 3, 4, .auto), 2),
+            (Self.wide(3, 1, 6, 2, 3, .auto, lip: .removed), 2),
+            (Self.wide(3, 0.5, 6, 2, 2, .auto, lip: .removedKeepHeight), 1),
+            (Self.wide(3, 1, 6, 2, 3, .auto), 3),
+            (Self.wide(3, 1, 6, 2, 3, .auto, lip: .removed, .openSCADOriginal), 3),
+            (Self.wide(1.5, 1, 6, 1, 4, .auto, lip: .removed), 4),
+            // Left, Right, Full and None hang on the wall or have no partial tab
+            (Self.wide(4, 1, 6, 1, 4, .left), 4), (Self.wide(4, 1, 6, 1, 4, .right), 4),
+            (Self.wide(4, 1, 6, 1, 4, .full), 4), (Self.wide(4, 1, 6, 1, 4, .none), 4),
+            // 2 per cell (19.2 to 19.5 mm) and one row stay
+            (Self.wide(3, 1, 6, 2, 2, .center), 2), (Self.wide(1.5, 1.5, 6, 1, 3, .center), 3),
+            (Self.wide(2, 2, 12, 1, 4, .center), 4), (Self.wide(3, 0.5, 12, 2, 1, .center), 1),
+            // Narrow compartments: no partial tab (4 x 1 with 4 columns is 40.8 mm wide)
+            (Self.wide(4, 1, 6, 4, 4, .center), 4),
+            // Too short for tabs
+            (Self.wide(3, 1, 2, 2, 3, .center), 3),
+        ]
+        for (c, expected) in cases {
+            let v = c.validated()
+            #expect(v.compartmentsY == expected,
+                    "\(c.gridX)x\(c.gridY)x\(c.gridZ) \(c.compartmentsX) x \(c.compartmentsY) \(c.tabStyle) \(c.lipStyle)")
+            #expect(v.compartmentsX == c.compartmentsX && v.tabStyle == c.tabStyle)
+            #expect(!LiteDesign(v).centerTabsLeaveLoosePieces)
+        }
+    }
+
+    @Test func `every in-range center tab keeps at most 2 compartments per cell along Y`() {
+        // The depth limit falls between 3 per cell (14.25 mm at most) and 2 per cell (18.6 mm at least)
+        for gx in stride(from: 0.5, through: 4, by: 0.5) {
+            for gy in stride(from: 0.5, through: 4, by: 0.5) {
+                for nx in 1...4 {
+                    for ny in 1...4 {
+                        for tab in [TabStyle.center, .auto] {
+                            for lip in [LipStyle.regular, .removed] {
+                                let v = Self.wide(gx, gy, 6, nx, ny, tab, lip: lip).validated()
+                                let design = LiteDesign(v)
+                                if design.centerTabs && v.compartmentsY > 1 {
+                                    #expect(Double(v.compartmentsY) <= 2 * gy, "\(gx)x\(gy) \(nx) x \(ny) \(tab)")
+                                    #expect(design.compartmentDepth >= LiteDesign.centerTabMinimumDepth)
+                                }
+                                let capped = Swift.min(ny, Int(4 * gy), 4)
+                                let expected = design.centerTabs ? Swift.max(1, Swift.min(capped, Int(2 * gy))) : capped
+                                #expect(v.compartmentsY == expected, "\(gx)x\(gy) \(nx) x \(ny) \(tab) \(lip)")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

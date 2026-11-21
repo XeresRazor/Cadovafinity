@@ -442,12 +442,33 @@ LITE_CASES = {
     "lite_mm1_snap": _LITE_2X1 + ['gridz_define=1', 'gridz=20', 'enable_zsnap=true'],
     # Q8: no compartments, the plain solid bin
     "lite_divx0": ['gridx=1', 'gridy=1', 'gridz=3', 'divx=0', 'divy=1'],
+    # Q33: compartments under 19.9 mm deep in more than one row, whose tall cutters' tab pieces
+    # lean into the dividers inside the hollow (the production tall cut is .cutters there): 9 mm,
+    # 19.2 mm (2 per cell, just under), and 26.4 mm (1.5 per cell, over, so .prism)
+    "lite_1x1x12_div4x4": ['gridx=1', 'gridy=1', 'gridz=12', 'divx=4', 'divy=4'],
+    "lite_4x1x6_div1x4_tab3": ['gridx=4', 'gridy=1', 'divx=1', 'divy=4', 'style_tab=3'],
+    "lite_1x1x6_div1x2": ['gridx=1', 'gridy=1', 'divx=1', 'divy=2'],
+    "lite_2x2x6_div2x3": ['gridx=2', 'gridy=2', 'divx=2', 'divy=3'],
+    # Q26, Q33: too short for tabs, but the tall bin's tab pieces still shape the hollow
+    "lite_1_5x0_5x2_div1x2_tab0": ['gridx=1.5', 'gridy=0.5', 'gridz=2', 'divx=1', 'divy=2', 'style_tab=0'],
+    "lite_1_5x0_5x2_div1x2_tab5": ['gridx=1.5', 'gridy=0.5', 'gridz=2', 'divx=1', 'divy=2', 'style_tab=5'],
+    # Q4: holes on half cells: none with Auto, every hole with base division 1, the corners' with
+    # Only corners
+    "lite_1_5x1x3_holes3": ['gridx=1.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=3'],
+    "lite_1_5x1x3_holes0": ['gridx=1.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=0'],
+    "lite_1_5x1x3_holes3_corners": ['gridx=1.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=3', 'only_corners=true'],
+    "lite_1_5x1x3_holes3_div1": ['gridx=1.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=3', 'div_base_x=1'],
+    # Snap in units with the lip removed and the height kept: the height is 7 * gridz + h_lip, so
+    # snap rounds it up
+    "lite_lip2_units_fixed": _LITE_1X1X6 + ['style_lip=2'],
+    "lite_lip2_units_snap_fixed": _LITE_1X1X6 + ['style_lip=2', 'enable_zsnap=true'],
 }
 CASES.update(LITE_CASES)
 
 # Lite cases run on the patched copy written by lite_lipfix_scad() instead of the lite file (Q31).
 LITE_LIPFIX_CASES = {
     "lite_lip1_units_fixed", "lite_lip1_mode2_fixed", "lite_lip2_mode2_fixed", "lite_lip0_patched",
+    "lite_lip2_units_fixed", "lite_lip2_units_snap_fixed",
 }
 
 # Lite cases run on the piece wrapper written by lite_defs_scad(); each sets `case`.

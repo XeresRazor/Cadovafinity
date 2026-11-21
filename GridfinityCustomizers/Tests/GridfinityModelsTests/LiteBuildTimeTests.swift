@@ -9,7 +9,7 @@ import GridfinityTestSupport
 /// `GRIDFINITY_BENCH=1 swift test --skip-update -c release -Xswiftc -enable-testing --no-parallel --filter LiteBuildTime`.
 /// Each case is timed as a build (bounds and volume) and as a download (the 3MF of the model
 /// "Lite bin", as `gridfinity-lite` writes it), each in a fresh generator. `GRIDFINITY_LITE_TALLCUT`
-/// (`cutters` or `prism`) replaces `productionTallCut`; `GRIDFINITY_LITE_MODE=build` or `download`
+/// (`cutters` or `prism`) replaces each case's `productionTallCut`; `GRIDFINITY_LITE_MODE=build` or `download`
 /// times only one; `GRIDFINITY_LITE_EXTRA` adds unvalidated cases. The run ends with the process's
 /// peak resident memory, and `GRIDFINITY_LITE_OUTPUT` writes the last 3MF to that path.
 struct LiteBuildTimeTests {
@@ -66,6 +66,21 @@ struct LiteBuildTimeTests {
                  configuration: lite(h, h, top, n, n, holes: .magnetAndScrewSlit, bottom: floor) { $0.onlyCorners = true }),
             Case(label: "\(h)x\(h)x\(top), \(n) x \(n), full tabs, no holes, bottom \(floor) (half cells)",
                  configuration: lite(h, h, top, n, n, tab: .full, bottom: floor)),
+            // Compartments under 21.54 mm deep (at most 2 cells deep with 4 rows) take the tall
+            // cutters (`productionTallCut` is `.cutters`), which cost more than the prism
+            Case(label: "\(h)x2x\(top), \(n) x \(n), slit holes, bottom \(floor) (shallow, 19.5 mm)",
+                 configuration: lite(h, 2, top, n, n, holes: .magnetAndScrewSlit, bottom: floor)),
+            Case(label: "\(h)x1.5x\(top), \(n) x \(n), slit holes, bottom \(floor) (shallow, 14.25 mm)",
+                 configuration: lite(h, 1.5, top, n, n, holes: .magnetAndScrewSlit, bottom: floor)),
+            Case(label: "\(h)x1.5x\(top), \(n) x \(n), slit holes, only corners, bottom \(floor) (shallow)",
+                 configuration: lite(h, 1.5, top, n, n, holes: .magnetAndScrewSlit, bottom: floor) { $0.onlyCorners = true }),
+            Case(label: "\(h)x1.5x\(top), \(n) x \(n), full tabs, slit holes, bottom \(floor) (shallow)",
+                 configuration: lite(h, 1.5, top, n, n, tab: .full, holes: .magnetAndScrewSlit, bottom: floor)),
+            Case(label: "\(h)x1x\(top), \(n) x \(n), slit holes, bottom \(floor) (shallow, 9 mm)",
+                 configuration: lite(h, 1, top, n, n, holes: .magnetAndScrewSlit, bottom: floor)),
+            Case(label: "\(g)x2x\(top), \(n) x \(n), slit holes, base division \(d), bottom \(floor) (shallow)",
+                 configuration: lite(g, 2, top, n, n, holes: .magnetAndScrewSlit, baseDivision: division, bottom: floor)),
+            Case(label: "1x1x12, 4 x 4, auto tabs (shallow, the review's example)", configuration: lite(1, 1, 12, 4, 4)),
         ].map { Case(label: $0.label, configuration: $0.configuration.validated()) }
     }
 
@@ -90,11 +105,12 @@ struct LiteBuildTimeTests {
         }
     }
 
-    static var tallCut: LiteTallCut {
+    /// The tall cut `GRIDFINITY_LITE_TALLCUT` asks for, or nil for each case's `productionTallCut`.
+    static var tallCut: LiteTallCut? {
         switch ProcessInfo.processInfo.environment["GRIDFINITY_LITE_TALLCUT"] {
         case "cutters": .cutters
         case "prism": .prism
-        default: LiteDesign.productionTallCut
+        default: nil
         }
     }
 
@@ -103,7 +119,8 @@ struct LiteBuildTimeTests {
     }
 
     func geometry(_ c: Case) -> any Geometry3D {
-        LiteDesign(c.configuration).geometry(fillets: LiteDesign.productionFillets, tallCut: Self.tallCut)
+        let design = LiteDesign(c.configuration)
+        return design.geometry(fillets: LiteDesign.productionFillets, tallCut: Self.tallCut ?? design.productionTallCut)
     }
 
     func build(_ c: Case) async throws -> (wall: Double, cpu: Double, volume: Double) {
@@ -154,10 +171,10 @@ struct LiteBuildTimeTests {
         let env = ProcessInfo.processInfo.environment
         let n = Int(env["GRIDFINITY_RUNS"] ?? "3") ?? 3
         let mode = env["GRIDFINITY_LITE_MODE"] ?? ""
-        print("BENCH | tall cut \(Self.tallCut)")
+        print("BENCH | tall cut \(Self.tallCut.map { "\($0)" } ?? "production")")
         let standard = env["GRIDFINITY_LITE_EXTRA_ONLY"] == "1" ? [] : Self.cases
         for (c, inRange) in standard.map({ ($0, true) }) + Self.extraCases.map({ ($0, false) }) {
-            var line = "BENCH | \(c.label)"
+            var line = "BENCH | \(c.label) | \(Self.tallCut ?? LiteDesign(c.configuration).productionTallCut)"
             if mode != "download" {
                 var walls: [Double] = [], cpus: [Double] = [], volume = 0.0
                 for _ in 0..<n {

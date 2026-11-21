@@ -123,6 +123,25 @@ VASE_DEFS_CASES.update({
     "m_funnel_in_3x1_s2": ("funnel_in", ["gridx=3", "n_divx=2", "style_tab=2"]),
 })
 
+# The dividers (Task 9): block_divider (lines 265 to 320) and block_divider_edgecut (322 to 328).
+# Slab k spans z = d_bottom + layer * k to d_bottom + layer * (k + 1): even slabs reach the -Y
+# wall, odd slabs the +Y wall. For the 1x1 default, z = 10.325 is mid-slab 26 and 10.675 mid-slab
+# 27. The probes cross the -Y clearance (inner wall face y = -19.55 to -19.45) and the +Y
+# clearance (17.804 to the scoop wall at 17.904).
+VASE_DEFS_CASES.update({
+    "m_divider": ("divider", []),
+    "m_divider_broken_noscoop": ("divider", ["gridx=2", "n_divx=3", "style_tab=1", "enable_scoop_chamfer=false"]),
+    "m_divider_nozzle04": ("divider", ["nozzle=0.4", "layer=0.2", "gridz=4"]),
+    "m_divider_edgecut": ("divider_edgecut", []),
+    # layer = 0.25 puts the last slab's limit 0.025 above slab 144 (k * layer < 36.025), so the
+    # slab count depends on the 0.1 margin; style_tab = 6 keeps the top slabs clear of the tab.
+    "m_divider_layer025": ("divider", ["layer=0.25", "style_tab=6"]),
+})
+GAPS_1X = [("x", -19.5, -3, 3), ("x", 17.854, -3, 3)]
+SECTIONS["m_divider"] = [(10.325, GAPS_1X), (10.675, GAPS_1X)]
+# The last two slabs: 143 (odd, +Y) at z = 36.625 and 144 (even, -Y) at z = 36.875.
+SECTIONS["m_divider_layer025"] = [(36.625, GAPS_1X), (36.875, GAPS_1X)]
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -160,6 +179,8 @@ if (case == "funnel_out") { $dh = d_height;
 if (case == "funnel_in") { $dh = d_height;
     pattern_linear((n_st==0?n_divx>1?n_divx:gridx:1), 1, (gridx*l_grid-r_fo1)/(n_st==0?n_divx>1?n_divx:gridx:1))
     transform_funnel() block_funnel_inside(); }
+if (case == "divider") { $dh = d_height; block_divider(); }
+if (case == "divider_edgecut") { $dh = d_height; block_divider_edgecut(); }
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

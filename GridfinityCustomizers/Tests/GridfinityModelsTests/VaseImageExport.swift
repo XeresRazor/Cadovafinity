@@ -25,6 +25,7 @@ struct VaseImageExport {
             let g = VaseGeometry(try VaseReference.configuration("m_funnel_in_3x1_s2"))
             return g.funnelPattern(g.funnelInside())
         }),
+        ("m_divider", { VaseGeometry(try VaseReference.configuration("m_divider")).divider() }),
     ]
 
     @Test(.enabled(if: directory != nil))

@@ -594,6 +594,183 @@
     ],
     "volume": 72103.21201373979
   },
+  "m_divider": {
+    "defines": [
+      "case=\"divider\""
+    ],
+    "max": [
+      0.6,
+      20.15,
+      37.0
+    ],
+    "min": [
+      -0.6,
+      -20.15,
+      0.0
+    ],
+    "sections": [
+      {
+        "area": 44.688735930996934,
+        "loops": 2,
+        "probes": [
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 1.1899999999999997,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 0,
+            "to": 3
+          }
+        ],
+        "z": 10.325
+      },
+      {
+        "area": 47.48946446608981,
+        "loops": 1,
+        "probes": [
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 0,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 1.1899999999999995,
+            "to": 3
+          }
+        ],
+        "z": 10.675
+      }
+    ],
+    "volume": 1600.906720998316
+  },
+  "m_divider_broken_noscoop": {
+    "defines": [
+      "case=\"divider\"",
+      "gridx=2",
+      "n_divx=3",
+      "style_tab=1",
+      "enable_scoop_chamfer=false"
+    ],
+    "max": [
+      0.6,
+      20.15,
+      37.0
+    ],
+    "min": [
+      -0.6,
+      -20.15,
+      0.0
+    ],
+    "volume": 1753.0020088317399
+  },
+  "m_divider_edgecut": {
+    "defines": [
+      "case=\"divider_edgecut\""
+    ],
+    "max": [
+      50.0,
+      -18.053553387522697,
+      41.63786796480417
+    ],
+    "min": [
+      -50.0,
+      -20.850000001490116,
+      -0.10000000149011612
+    ],
+    "volume": 6262.2458325267135
+  },
+  "m_divider_layer025": {
+    "defines": [
+      "case=\"divider\"",
+      "layer=0.25",
+      "style_tab=6"
+    ],
+    "max": [
+      0.6,
+      20.15,
+      37.0
+    ],
+    "min": [
+      -0.6,
+      -20.15,
+      0.0
+    ],
+    "sections": [
+      {
+        "area": 45.820799598933164,
+        "loops": 1,
+        "probes": [
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 0,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 1.19,
+            "to": 3
+          }
+        ],
+        "z": 36.625
+      },
+      {
+        "area": 45.52329960258715,
+        "loops": 1,
+        "probes": [
+          {
+            "at": -19.5,
+            "axis": "x",
+            "from": -3,
+            "length": 1.19,
+            "to": 3
+          },
+          {
+            "at": 17.854,
+            "axis": "x",
+            "from": -3,
+            "length": 0,
+            "to": 3
+          }
+        ],
+        "z": 36.875
+      }
+    ],
+    "volume": 1713.2410981956175
+  },
+  "m_divider_nozzle04": {
+    "defines": [
+      "case=\"divider\"",
+      "nozzle=0.4",
+      "layer=0.2",
+      "gridz=4"
+    ],
+    "max": [
+      0.4,
+      20.35,
+      23.0
+    ],
+    "min": [
+      -0.4,
+      -20.35,
+      0.0
+    ],
+    "volume": 635.3579986665342
+  },
   "m_funnel_in_2x1_s0": {
     "defines": [
       "case=\"funnel_in\"",

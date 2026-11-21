@@ -83,7 +83,34 @@ VASE_INCLUDE = "include <gridfinity-rebuilt-utility.scad>"
 # The module selector appended to the wrapper; `case` is set with -D. Later tasks add lines.
 VASE_SELECTOR = """
 case = "";
+if (case == "derived") {
+    echo(derived = [d_bottom, x_l, dht, d_height, f2c, me, m, d_ramp, d_edge, n_st, n_x, spacing, shift,
+                    shiftauto(1, n_x), shiftauto(n_x, n_x)]);
+    cube(1);
+}
 """
+DERIVED_OUT = HERE / "derived.json"
+DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",
+                  "n_st", "n_x", "spacing", "shift", "shiftauto_first", "shiftauto_last"]
+
+# The vase file's derived values (lines 76 to 99), echoed by the selector "derived". Name -> defines.
+DERIVED_CASES = {
+    "derived_default": [],
+    "derived_short": ["gridz=3"],
+    "derived_1x1_auto_narrow": ["n_divx=2", "style_tab=2"],
+    "derived_3x1_broken_single": ["gridx=3", "n_divx=1", "style_tab=1"],
+    "derived_3x1_auto": ["gridx=3", "n_divx=2", "style_tab=2"],
+    "derived_3x1_right": ["gridx=3", "n_divx=2", "style_tab=3"],
+    "derived_3x1_left": ["gridx=3", "n_divx=2", "style_tab=5"],
+    "derived_internal_snap": ["gridz_define=1", "gridz=20", "enable_zsnap=true"],
+    "derived_external_lip": ["gridz_define=2", "gridz=40"],
+    "derived_external_nolip": ["gridz_define=2", "gridz=40", "enable_lip=false"],
+    "derived_external_snap": ["gridz_define=2", "gridz=40", "enable_zsnap=true"],
+    "derived_bottom0": ["bottom_layer=0"],
+    "derived_nozzle04": ["nozzle=0.4", "layer=0.2", "gridx=2", "n_divx=3"],
+    "derived_4x1_wide": ["gridx=4", "n_divx=1"],
+    "derived_tab36_center": ["a_tab=36", "gridx=3", "n_divx=2", "style_tab=4"],
+}
 OUT = HERE / "reference.json"
 GENERATED_DIR = HERE / "generated"
 STL_DIR = HERE / "stl"
@@ -422,6 +449,23 @@ def run_case(name, scad=None, stl=None):
     return metrics
 
 
+def run_derived(name):
+    """Runs the selector "derived" and returns the echoed values with the case's defines."""
+    import tempfile
+    defines = ['case="derived"', *DERIVED_CASES[name]]
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run(
+            [OPENSCAD, "-o", str(Path(tmp) / "d.stl"), "--export-format", "asciistl",
+             *[arg for d in defines for arg in ("-D", d)], str(vase_defs_scad())],
+            check=True, capture_output=True, text=True,
+        )
+    m = re.search(r"ECHO: derived = \[(.*?)\]", result.stderr)
+    if not m:
+        raise SystemExit(f"generate.py: no derived echo for {name}:\n{result.stderr}")
+    values = [float(v) for v in m.group(1).split(",")]
+    return {"defines": DERIVED_CASES[name], **dict(zip(DERIVED_FIELDS, values))}
+
+
 def box_triangles(x0, y0, z0, x1, y1, z1):
     """The 12 triangles of an axis-aligned box, counterclockwise seen from outside."""
     quads = [
@@ -461,12 +505,20 @@ def main():
         return self_test()
     if args[:1] == ["--section"]:
         return print_section(args[1:])
-    names = args or all_cases()
+    names = args or [*all_cases(), *DERIVED_CASES]
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
+    derived = json.loads(DERIVED_OUT.read_text()) if DERIVED_OUT.exists() else {}
     for name in names:
-        data[name] = run_case(name)
-        print(name, data[name])
-    OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        if name in DERIVED_CASES:
+            derived[name] = run_derived(name)
+            print(name, derived[name])
+        else:
+            data[name] = run_case(name)
+            print(name, data[name])
+    if any(n not in DERIVED_CASES for n in names):
+        OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+    if any(n in DERIVED_CASES for n in names):
+        DERIVED_OUT.write_text(json.dumps(derived, indent=2, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

@@ -340,7 +340,7 @@ swift run gridfinity-vase
 thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf` for the default
 bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). `swift run gridfinity-vase`
 writes `Models/Vase bin.3mf` and `Models/Vase base.3mf` for the default bin and base. The package
-has __CUST__ tests, all passing.
+has 218 tests, all passing.
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable
 (`.build/debug/gridfinity-baseplate`, and `gridfinity-vase` in `VaseCatalogTests.swift`) the way the web customizer does, with
@@ -360,7 +360,7 @@ limits of the bin and the vase come from them: run
 of the ranges, as the page validates them, and checks that each part is one solid (cavities
 aside) with its lowest point on the bed, that every layer of a bin has one outer outline, the one
 the slicer's spiral traces (except where the original's dividers stand free, above their last
-slab), and that a base has nothing but the X cross above its foot. The suite has __CUST__ tests, all passing.
+slab), and that a base has nothing but the X cross above its foot. The suite has 218 tests, all passing.
 
 ## Reference models
 

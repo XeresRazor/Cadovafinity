@@ -54,8 +54,8 @@ The standard bin page is a port of `gridfinity-rebuilt-bins.scad`. **Grid width*
 | Folder | Contents |
 |---|---|
 | [`LiddedBin/`](LiddedBin/README.md) | The lidded bin: model library, the `lidded-bin` executable that defines the customizer, and the OpenSCAD reference generator. 120 tests. |
-| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate, the standard bin and the spiral vase bin: the `GridfinityModels` library and the `gridfinity-baseplate`, `gridfinity-bin` and `gridfinity-vase` executables that define their pages. __CUST__ tests. |
-| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. __REB__ tests. |
+| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate, the standard bin and the spiral vase bin: the `GridfinityModels` library and the `gridfinity-baseplate`, `gridfinity-bin` and `gridfinity-vase` executables that define their pages. 218 tests. |
+| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. 110 tests. |
 | `docs/superpowers/` | Design notes, specs and implementation plans. |
 | `.github/workflows/customizer.yml` | Builds every customizer listed in `.github/site-layout.json` in parallel jobs, assembles one site with `.github/scripts/assemble-site.sh` and publishes it to GitHub Pages on every push to `main`. |
 | `.github/site-layout.json` | The list of customizers: id, package, product and the page's path on the site. |

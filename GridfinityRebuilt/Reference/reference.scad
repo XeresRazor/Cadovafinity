@@ -128,6 +128,14 @@ else if (case == "cutter_lipless_noscoop") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 
 else if (case == "cutter_scoop05")         { $gxx = 1; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 1, 1, 0.5); }
 else if (case == "cutter_narrow_left")     { $gxx = 5; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(1.25, 0, 1.25, 1, 2, 1); }
 else if (case == "cutter_lipless_auto_wide") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 = 0; $style_lip = 1; block_cutter(0, 0, 2, 1, 1, 1); }
+else if (case == "init_cutequal_2x1x3")      { gridfinityInit(2, 1, height(3), 0) cutEqual(2, 1, 1, 1); }
+else if (case == "init_cutequal_3x2x6_tab0") { gridfinityInit(3, 2, height(6), 0) cutEqual(3, 2, 0, 0); }
+else if (case == "init_cutequal_lipless")    { gridfinityInit(2, 1, height(3), 0, l_grid, 1) cutEqual(2, 1, 1, 1); }
+else if (case == "init_cut_clamped")         { gridfinityInit(2, 1, height(3), 0) cut(-0.5, 0, 5, 1, 5, 1); }
+else if (case == "init_cyl_x")               { gridfinityInit(2, 1, height(6), 0) cutCylinders(2, 1, 12, 10, 1, 0); }
+else if (case == "init_cyl_y")               { gridfinityInit(1, 2, height(6), 0) cutCylinders(1, 3, 8, 15, 2, 1); }
+else if (case == "init_cyl_z")               { gridfinityInit(2, 2, height(6), 0) cutCylinders(3, 2, 10, 5, 2, 2); }
+else if (case == "init_cyl_internal")        { gridfinityInit(2, 2, height(6), 12) cutCylinders(2, 2, 10, 3, 1, 2); }
 // CASES: later tasks append `else if (case == "...") { ... }` blocks above this line.
 
 // The outline used by the fillet spike: like profile_cutter, three small squares and a scoop arc.

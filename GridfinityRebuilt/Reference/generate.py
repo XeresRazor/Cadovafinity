@@ -30,7 +30,9 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "cutter_first_auto", "cutter_last_full", "cutter_interior_none", "cutter_none_lastrow",
          "cutter_partial_left", "cutter_partial_center", "cutter_partial_right", "cutter_auto_middle",
          "cutter_zsmall_noscoop", "cutter_lipless_noscoop", "cutter_scoop05",
-         "cutter_narrow_left", "cutter_lipless_auto_wide"]
+         "cutter_narrow_left", "cutter_lipless_auto_wide",
+         "init_cutequal_2x1x3", "init_cutequal_3x2x6_tab0", "init_cutequal_lipless", "init_cut_clamped",
+         "init_cyl_x", "init_cyl_y", "init_cyl_z", "init_cyl_internal"]
 
 # Cases that reuse a scad case with extra OpenSCAD defines. A later -D overrides the file's
 # own assignment, and derived values such as d_magic (computed in standard.scad from d_wall)

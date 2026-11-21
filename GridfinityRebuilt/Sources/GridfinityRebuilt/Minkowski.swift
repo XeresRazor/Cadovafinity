@@ -167,6 +167,13 @@ public struct ConvexPolytope: Sendable {
 }
 
 /// The convex hull of `points`, counterclockwise, without collinear points (Andrew's monotone chain).
+///
+/// The chain drops only exact non-left turns. A tolerance there would be wrong: when two points
+/// have x a rounding error apart, the scan order is not the order along the boundary, and a
+/// tolerant test then drops a true corner instead of the point beside it (the outer corner of
+/// `profile_cutter`'s top front square, when the scoop's end lands a rounding error beyond that
+/// square's x). Nearly collinear vertices, within 1e-9 of the chord between their neighbors, are
+/// removed afterwards.
 public func convexHull2D(_ points: [Vector2D]) -> [Vector2D] {
     let p = points.sorted { $0.x != $1.x ? $0.x < $1.x : $0.y < $1.y }
     guard p.count >= 3 else { return p }
@@ -175,15 +182,27 @@ public func convexHull2D(_ points: [Vector2D]) -> [Vector2D] {
     }
     var lower: [Vector2D] = []
     for q in p {
-        while lower.count >= 2 && turn(lower[lower.count - 2], lower[lower.count - 1], q) <= 1e-12 { lower.removeLast() }
+        while lower.count >= 2 && turn(lower[lower.count - 2], lower[lower.count - 1], q) <= 0 { lower.removeLast() }
         lower.append(q)
     }
     var upper: [Vector2D] = []
     for q in p.reversed() {
-        while upper.count >= 2 && turn(upper[upper.count - 2], upper[upper.count - 1], q) <= 1e-12 { upper.removeLast() }
+        while upper.count >= 2 && turn(upper[upper.count - 2], upper[upper.count - 1], q) <= 0 { upper.removeLast() }
         upper.append(q)
     }
-    return Array(lower.dropLast() + upper.dropLast())
+    var hull = Array(lower.dropLast() + upper.dropLast())
+    var i = 0
+    while hull.count > 3 && i < hull.count {
+        let a = hull[(i + hull.count - 1) % hull.count], b = hull[i], c = hull[(i + 1) % hull.count]
+        let chord = ((c.x - a.x) * (c.x - a.x) + (c.y - a.y) * (c.y - a.y)).squareRoot()
+        if turn(a, b, c) <= 1e-9 * chord {
+            hull.remove(at: i)
+            i = max(i - 1, 0)
+        } else {
+            i += 1
+        }
+    }
+    return hull
 }
 
 /// The convex polygon `polygon` cut to the half-plane `h` (Sutherland-Hodgman, one edge).

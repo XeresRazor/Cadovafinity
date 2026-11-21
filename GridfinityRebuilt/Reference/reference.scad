@@ -115,6 +115,19 @@ else if (case == "transform_main_40")       { transform_main(40) square([10, 5])
 else if (case == "transform_tab_left")      { transform_tab(-1, 81.6, d_wall2-d_wall-d_clear) square([10, 5]); }
 else if (case == "transform_tab_center")    { transform_tab(0, 81.6, 0) square([10, 5]); }
 else if (case == "transform_tab_right")     { transform_tab(1, 81.6, 0) square([10, 5]); }
+else if (case == "cutter_first_auto")      { $gxx = 2; $gyy = 1; $dh = 16; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 1, 1, 1); }
+else if (case == "cutter_last_full")       { $gxx = 3; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(2, 1, 1, 1, 0, 1); }
+else if (case == "cutter_interior_none")   { $gxx = 3; $gyy = 3; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(1, 1, 1, 1, 5, 1); }
+else if (case == "cutter_none_lastrow")    { $gxx = 1; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 1, 1, 1, 5, 1); }
+else if (case == "cutter_partial_left")    { $gxx = 2; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 2, 2, 2, 1); }
+else if (case == "cutter_partial_center")  { $gxx = 2; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 2, 2, 3, 1); }
+else if (case == "cutter_partial_right")   { $gxx = 2; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 2, 2, 4, 1); }
+else if (case == "cutter_auto_middle")     { $gxx = 6; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(2, 0, 2, 1, 1, 1); }
+else if (case == "cutter_zsmall_noscoop")  { $gxx = 2; $gyy = 2; $dh = 9;  $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 1, 1, 0); }
+else if (case == "cutter_lipless_noscoop") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 = 0; $style_lip = 1; block_cutter(0, 0, 1, 1, 1, 0); }
+else if (case == "cutter_scoop05")         { $gxx = 1; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 1, 1, 0.5); }
+else if (case == "cutter_narrow_left")     { $gxx = 5; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(1.25, 0, 1.25, 1, 2, 1); }
+else if (case == "cutter_lipless_auto_wide") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 = 0; $style_lip = 1; block_cutter(0, 0, 2, 1, 1, 1); }
 // CASES: later tasks append `else if (case == "...") { ... }` blocks above this line.
 
 // The outline used by the fillet spike: like profile_cutter, three small squares and a scoop arc.

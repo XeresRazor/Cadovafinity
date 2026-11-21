@@ -26,7 +26,11 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "spike_sphere", "spike_scoop", "spike_tab", "spike_cut3d", "spike_tab_raw",
          "profile_cutter_scoop", "profile_cutter_short", "profile_cutter_noscoop", "profile_cutter_half",
          "profile_tab", "profile_tab_lip", "transform_main_40",
-         "transform_tab_left", "transform_tab_center", "transform_tab_right"]
+         "transform_tab_left", "transform_tab_center", "transform_tab_right",
+         "cutter_first_auto", "cutter_last_full", "cutter_interior_none", "cutter_none_lastrow",
+         "cutter_partial_left", "cutter_partial_center", "cutter_partial_right", "cutter_auto_middle",
+         "cutter_zsmall_noscoop", "cutter_lipless_noscoop", "cutter_scoop05",
+         "cutter_narrow_left", "cutter_lipless_auto_wide"]
 
 # Cases that reuse a scad case with extra OpenSCAD defines. A later -D overrides the file's
 # own assignment, and derived values such as d_magic (computed in standard.scad from d_wall)
@@ -41,6 +45,55 @@ VARIANTS = {
     "profile_cutter_fn45": ("profile_cutter_scoop", ["$fn=45"]),
 }
 CASES += list(VARIANTS)
+
+# Cases run on Reference/generated/reference-raw.scad, whose utility file has fillet_cutter's
+# minkowski() replaced by a plain union: the cutter pieces without fillets. `$only = t` keeps only
+# the group of fillet_cutter(t) (default -1, all groups).
+# Maps case name -> (scad case name, extra defines).
+RAW = {
+    "cutter_partial_left_raw": ("cutter_partial_left", []),
+    "cutter_partial_center_raw": ("cutter_partial_center", []),
+    "cutter_last_full_raw": ("cutter_last_full", []),
+    "cutter_zsmall_noscoop_raw": ("cutter_zsmall_noscoop", []),
+}
+# Groups 0 and 2 of a partial tab share the faces of the tab triangle exactly, so the unions of
+# all groups have a zero-thickness crack there; the partial cases are also compared group by group.
+for _case in ("cutter_partial_left", "cutter_partial_center"):
+    for _t in range(4):
+        RAW[f"{_case}_raw_g{_t}"] = (_case, [f"$only={_t}"])
+CASES += list(RAW)
+
+OSC = HERE.parent.parent.parent / "Lidded Bins" / "gridfinity-rebuilt-openscad"
+GENERATED_DIR = HERE / "generated"
+RAW_OLD = "    minkowski() {\n        children();\n        sphere(r = r_f2-t/1000);\n    }\n"
+RAW_NEW = "    if ($only < 0 || $only == t) union() {\n        children();\n    }\n"
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise SystemExit(f"generate.py: expected exactly one occurrence of {old!r}, found {text.count(old)}")
+    return text.replace(old, new)
+
+
+def raw_scad():
+    """Writes Reference/generated/utility-raw.scad and reference-raw.scad; returns the latter's path.
+
+    utility-raw.scad is the utility file with fillet_cutter's minkowski() replaced by a union of
+    the group selected by `$only`; reference-raw.scad is reference.scad including it instead of
+    the original, with `$only = -1` (every group).
+    """
+    utility = (OSC / "gridfinity-rebuilt-utility.scad").read_text()
+    utility = replace_once(utility, RAW_OLD, RAW_NEW)
+    utility = replace_once(utility, "include <standard.scad>", f"include <{OSC / 'standard.scad'}>")
+    GENERATED_DIR.mkdir(exist_ok=True)
+    raw_utility = GENERATED_DIR / "utility-raw.scad"
+    raw_utility.write_text(utility)
+    first, rest = SCAD.read_text().split("\n", 1)
+    if not (first.startswith("include <") and first.endswith("gridfinity-rebuilt-utility.scad>")):
+        raise SystemExit(f"generate.py: unexpected first line of reference.scad: {first!r}")
+    out = GENERATED_DIR / "reference-raw.scad"
+    out.write_text(f"include <{raw_utility}>\n$only = -1;\n" + rest)
+    return out
 
 
 def parse_ascii_stl(path):
@@ -64,6 +117,9 @@ def parse_ascii_stl(path):
 
 def run_case(name):
     scad_case, extra = VARIANTS.get(name, (name, []))
+    scad = SCAD
+    if name in RAW:
+        (scad_case, extra), scad = RAW[name], raw_scad()
     defines = [arg for d in extra for arg in ("-D", d)]
     STL_DIR.mkdir(exist_ok=True)
     stl = STL_DIR / f"{name}.stl"
@@ -71,7 +127,7 @@ def run_case(name):
     try:
         subprocess.run(
             [OPENSCAD, "-o", str(stl), "--export-format", "asciistl",
-             "-D", f'case="{scad_case}"', "-D", f"$fn={FN}", *defines, str(SCAD)],
+             "-D", f'case="{scad_case}"', "-D", f"$fn={FN}", *defines, str(scad)],
             check=True, capture_output=True, text=True,
         )
     except subprocess.CalledProcessError as e:

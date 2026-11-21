@@ -11,6 +11,8 @@ public struct BinGeometry: Sendable {
     public var internalHeight: Double
     public var lipStyle: LipStyle
     public var dimensions: Dimensions
+    /// How the compartment cutters' fillets (`fillet_cutter`'s `minkowski()`) are built.
+    public var fillets: FilletSettings
 
     public init(
         gridX: Double,
@@ -18,7 +20,8 @@ public struct BinGeometry: Sendable {
         height: Double,
         internalHeight: Double = 0,
         lipStyle: LipStyle = .regular,
-        dimensions: Dimensions = .standard
+        dimensions: Dimensions = .standard,
+        fillets: FilletSettings = .matchingEnvironment
     ) {
         self.gridX = gridX
         self.gridY = gridY
@@ -26,6 +29,7 @@ public struct BinGeometry: Sendable {
         self.internalHeight = internalHeight
         self.lipStyle = lipStyle
         self.dimensions = dimensions
+        self.fillets = fillets
     }
 
     /// `gridfinityInit`: the solid bottom block (minus `cutting`) plus the wall.

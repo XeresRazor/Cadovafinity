@@ -4,7 +4,7 @@ A Gridfinity bin with a sliding lid that you can adjust in a web page, built wit
 
 **Web customizer: <https://xeresrazor.github.io/Cadovafinity/bins/lidded/>**
 
-The site root, <https://xeresrazor.github.io/Cadovafinity/>, redirects to that page, so older links keep working. The workflow also publishes the baseplate customizer of the `GridfinityCustomizers` package at <https://xeresrazor.github.io/Cadovafinity/baseplate/>, next to the lidded bin at `bins/lidded/` (both paths come from `.github/site-layout.json`).
+The site root, <https://xeresrazor.github.io/Cadovafinity/>, redirects to that page, so older links keep working. The workflow also publishes two customizers of the `GridfinityCustomizers` package: the baseplate at <https://xeresrazor.github.io/Cadovafinity/baseplate/> and the standard bin at <https://xeresrazor.github.io/Cadovafinity/bins/standard/>, next to the lidded bin at `bins/lidded/` (all paths come from `.github/site-layout.json`).
 
 Pick the grid size, height, compartments, finger grips and lid direction, tune the lid fit, watch the 3D preview, and download the bin, the lid or both as 3MF files for your slicer.
 
@@ -28,6 +28,10 @@ The fit defaults are starting values chosen from measurements of the model, then
 
 The baseplate page has a plate style (thin, weighted, skeletonized, screw together, screw together minimal), and a size set by **Grid width** and **Grid depth** in cells or by **Drawer width** and **Drawer depth** in mm, with **Align width** and **Align depth** placing the padding. **Magnet holes** and **Screw holes** (none, countersink, counterbore) apply to styles with a floor. The screw together styles add **Screw diameter**, **Screw head diameter**, **Screw spacing** and **Screws per cell**. **Color** sets the color of the part in the 3MF.
 
+### Standard bin
+
+The standard bin page is a port of `gridfinity-rebuilt-bins.scad`. **Grid width** and **Grid depth** (0.5 to 6 cells) and a height as 7 mm units, internal height or overall height set the size. **Lip style** keeps or removes the stacking lip. **Interior** is Compartments (1 to 8 per axis, with a label **Tab style** and a **Scoop**), Cylinders (1 to 12 per axis, with diameter, height, recess depth and orientation) or Solid (with an **Internal block height**). **Holes** sets the style under each foot, with **Only corners** for the magnet styles, and **Base division X** and **Y** (Auto, 1 or 2) split each cell into smaller feet. **Color** sets the color of the part in the 3MF. Differences from the original are listed in the `GridfinityCustomizers` README.
+
 ## Differences from the original
 
 - The customizer offers heights from 2 units. A 1 unit bin does not work in the original model either: its compartments end below the top of the interior base grid and are sealed under a solid top.
@@ -42,8 +46,8 @@ The baseplate page has a plate style (thin, weighted, skeletonized, screw togeth
 | Folder | Contents |
 |---|---|
 | [`LiddedBin/`](LiddedBin/README.md) | The lidded bin: model library, the `lidded-bin` executable that defines the customizer, and the OpenSCAD reference generator. 120 tests. |
-| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate today: the `GridfinityModels` library and the `gridfinity-baseplate` executable that defines its page. 46 tests. |
-| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. 57 tests. |
+| [`GridfinityCustomizers/`](GridfinityCustomizers/README.md) | Customizers for the standard Gridfinity components, the baseplate and the standard bin: the `GridfinityModels` library and the `gridfinity-baseplate` and `gridfinity-bin` executables that define their pages. 108 tests. |
+| [`GridfinityRebuilt/`](GridfinityRebuilt/README.md) | A Swift/Cadova port of the core of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad), plus `GridfinityTestSupport`, the helpers that compare geometry with OpenSCAD output. 94 tests. |
 | `docs/superpowers/` | Design notes, specs and implementation plans. |
 | `.github/workflows/customizer.yml` | Builds every customizer listed in `.github/site-layout.json` in parallel jobs, assembles one site with `.github/scripts/assemble-site.sh` and publishes it to GitHub Pages on every push to `main`. |
 | `.github/site-layout.json` | The list of customizers: id, package, product and the page's path on the site. |

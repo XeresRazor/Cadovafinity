@@ -2,11 +2,13 @@
 
 Customizers for the standard Gridfinity components, written in Swift with
 [Cadova](https://github.com/tomasf/Cadova). Each component is meant to be its own web customizer
-page. The baseplate is first; the bin, the lite bin and the spiral vase bin are planned.
+page. The baseplate and the standard bin are done; the lite bin and the spiral vase bin are
+planned.
 
 - `GridfinityModels`, the library: the baseplate model (`BaseplateConfiguration`,
   `BaseplateDesign`), the customizer's input with its defaults (`BaseplateInput`) and its ranges
-  (`BaseplateLimits`).
+  (`BaseplateLimits`); and the standard bin's (`BinConfiguration`, `BinDesign`, `BinInput`,
+  `BinLimits`).
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
 - `gridfinity-bin`, the executable: the standard bin customizer page's project.
 
@@ -43,6 +45,92 @@ Drawer size mode the plate holds as many whole 42 mm cells as fit in the drawer 
 the drawer size; the two Align controls decide where the padding goes. The page does not limit
 the plate to a printer bed: a plate larger than the bed is meant to be printed in parts.
 
+## The bin page
+
+A port of `gridfinity-rebuilt-bins.scad`. The page has one model, "Bin", made of one part named
+"Bin". The bin stands on its feet at z = 0, centered on the origin in X and Y. The page's
+description reports the resulting bin, for example "Bin: 3 x 2 cells, 125.5 x 83.5 x 45.55 mm" for
+the defaults. The mesh is 0.005 mm wider than `gx * 42 - 0.5`, as the OpenSCAD output is, and its
+highest vertex is 0.0004 mm below `topHeight` because the lip's top edge is rounded.
+
+The controls, in the order the page lists them. Every default comes from `BinInput.defaults` and
+every range from `BinLimits`. A control is listed only when the build reads it.
+
+| Control | Shown | Range | Default | OpenSCAD |
+|---|---|---|---|---|
+| Grid width | always | 0.5 to 6 cells, step 0.5 | 3 | `gridx` |
+| Grid depth | always | 0.5 to 6 cells, step 0.5 | 2 | `gridy` |
+| Height style | always | 7 mm units, Internal height, Overall height | 7 mm units | `gridz_define` |
+| Snap to 7 mm | Internal height, Overall height | on, off | off | `enable_zsnap` |
+| Lip style | always | Regular lip, No lip, No lip (same height) | Regular lip | `style_lip` |
+| Interior | always | Compartments, Cylinders, Solid | Compartments | `divx`, `divy`, `cdivx`, `cdivy` |
+| Compartments X | Compartments | 1 to 8, at most 4 per grid cell | 1 | `divx` |
+| Compartments Y | Compartments | 1 to 8, at most 4 per grid cell | 1 | `divy` |
+| Tab style | Compartments, bin 21 mm or taller | Full, Auto, Left, Center, Right, None | Auto | `style_tab` |
+| Scoop | Compartments | 0 to 1, step 0.1 | 1 | `scoop` |
+| Cylinders X | Cylinders | 1 to 12 | 3 | `cdivx` |
+| Cylinders Y | Cylinders | 1 to 12 | 2 | `cdivy` |
+| Cylinder diameter | Cylinders | 1 to 40 mm | 10 | `cd` |
+| Cylinder height | Cylinders | 0.5 to 80 mm | 1 | `ch` |
+| Recess depth | Cylinders | 0 to 80 mm | 1 | `c_depth` |
+| Cylinder orientation | Cylinders | Along X, Along Y, Vertical | Vertical | `c_orientation` |
+| Internal block height | Solid | 0 to 80 mm (under the storage height) | 0 (default height) | `height_internal` |
+| Holes | always | None, Magnet, Magnet and screw, Magnet and screw (printable slit), Refined (no glue) | Refined (no glue) | `style_hole` |
+| Only corners | Magnet, Magnet and screw, Magnet and screw (printable slit) | on, off | off | `only_corners` |
+| Base division X | always | Auto, 1, 2 | Auto | `div_base_x` |
+| Base division Y | always | Auto, 1, 2 | Auto | `div_base_y` |
+| Color | always | any color | #FF6347 (tomato) | |
+
+Exactly one height control is listed, by Height style: Height (2 to 12 units, step 1, default 6,
+`gridz`), Internal height (6.8 to 76.8 mm, step 1, default 34.8) or Overall height (14 to 84 mm,
+step 1, default 42). Every height style gives storage heights of 9 to 79 mm, and 34.8 mm inside and
+42 mm overall are the same bin as 6 units. The lip stands above the Overall height by 3.55 mm.
+
+### Limits
+
+The ranges come from the build-time benchmark in
+`docs/superpowers/notes/2026-11-21-bin-build-times.md`. The rule: every configuration in range
+builds natively in under 5 s of CPU time in a release build, since the page builds on one thread in
+WebAssembly. The slowest bin in range (6x6x12, 8 x 8 compartments, no tabs, base division 2, slit
+holes) takes 4.32 s of CPU time (0.38 s wall time). Nine compartments per axis take 4.68 s and ten
+5.16 s, so the maximum is 8.
+
+The page offers Base division Auto, 1 and 2 only. `BaseDivision` in the code still has the original's
+five values (Auto, 1, 2, 3, 4), so a configuration that reproduces the original builds, but 3 and 4
+build too slowly for the page: every foot is a separate solid, 4 is 576 feet on a 6x6 bin (4.4 s of
+CPU time solid, 10.1 s with 12 x 12 compartments), and 3 still takes 5.9 s with 8 x 8 compartments
+and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
+
+### Differences from the original
+
+- The Interior choice. In the original a bin is solid unless `divx` and `divy` (or `cdivx` and
+  `cdivy`) are both above 0. The page asks for the interior explicitly, and compartment and
+  cylinder counts are at least 1 per axis.
+- The lip styles remove the lip. In the original, `gridfinity-rebuilt-bins.scad` does not pass
+  `style_lip` to `gridfinityInit`, so lip styles 1 and 2 change only the height and the wall keeps
+  its stacking lip. The port passes the lip style to the wall and the cutters. The configuration
+  `BinConfiguration.openSCADOriginal` turns this off and reproduces the file exactly.
+- Internal block height is offered only for the Solid interior. With compartments the original
+  moves the cutters down by the difference, which cuts the whole reduced block.
+- Only corners is offered only for hole styles 1 to 3 (Magnet, Magnet and screw, Magnet and screw
+  with the printable slit). With style 0 or 4 the original still cuts four plain magnet holes.
+- Sub-divided feet (half cells, or a base division above 1) get holes only with Only corners, since
+  each hole sits at a fixed distance from a sub-foot's center, which falls outside the smaller foot.
+- The Overall height does not include the lip: a regular lip stands 3.55 mm above it, as in the
+  original.
+- At most 4 compartments per grid cell (a 10.5 mm pitch, 9.0 mm compartments), since narrower
+  compartments make the original drop pieces.
+- Bins under 21 mm tall have no tabs in the original, so Tab style is not listed for them.
+- The custom `cut()` layouts of the file's examples need source editing and are not offered.
+
+### Alternatives considered
+
+- A 3D round offset (`FilletConstruction.offset`) for the compartment fillets: far outside the
+  reference tolerances (about 11 to 12 mm^3 per case) and 37 to 40 s of CPU time on the largest bin.
+  The page uses the exact Minkowski sum with 45 sphere segments. See `../GridfinityRebuilt/README.md`.
+- Base division 3 and 4 on the page, and more than 8 compartments per axis: they miss the 5 s rule
+  (see Limits).
+
 ## License and credits
 
 MIT, see `LICENSE`. Original Gridfinity system by Zachary Freedman and Voidstar Lab LLC. Baseplate
@@ -62,18 +150,26 @@ the licenses of gridfinity-rebuilt-openscad and of Gridfinity.
 swift build
 swift test
 swift run gridfinity-baseplate
+swift run gridfinity-bin
 ```
 
 `swift run gridfinity-baseplate` writes `Models/Baseplate.3mf` for the default plate (5 x 5 cells,
-thin, 209.5 x 209.5 x 4.4 mm).
+thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf` for the default
+bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). The package has 108 tests, all
+passing.
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable
 (`.build/debug/gridfinity-baseplate`) the way the web customizer does, with
 `CADOVA_CUSTOMIZER_REQUEST`, and checks the controls it lists for each plate style and sizing mode,
-their defaults, ranges and order, the page text, and the downloaded 3MF. `swift test` does not
-build the executable, so run `swift build` before `swift test` after changing `main.swift`.
+their defaults, ranges and order, the page text, and the downloaded 3MF. `BinCatalogTests.swift`
+does the same for `gridfinity-bin`: the controls for each interior, height style and hole style,
+the choices, defaults, ranges and units, and the downloaded 3MF. `swift test` does not build the
+executables, so run `swift build` before `swift test` after changing a `main.swift`.
 
-The two benchmark tests in `BuildTimeTests.swift` are skipped unless `GRIDFINITY_BENCH=1` is set.
+The benchmark tests (`BuildTimeTests.swift` for the baseplate, `BinBuildTimeTests.swift` for the
+bin) are skipped unless `GRIDFINITY_BENCH=1` is set. The bin's limits come from them: run
+`GRIDFINITY_BENCH=1 swift test --skip-update -c release -Xswiftc -enable-testing --no-parallel --filter BinBuildTime`
+(see the note named above for the extra variables).
 
 ## Reference models
 
@@ -92,4 +188,5 @@ python3 -I Reference/generate.py thin_2x2   # one case
 
 ## Web customizer pages
 
-The repository workflow builds the web customizer pages and publishes them to GitHub Pages. The baseplate page is published at <https://xeresrazor.github.io/Cadovafinity/baseplate/>.
+The repository workflow builds the web customizer pages and publishes them to GitHub Pages. The baseplate page is published at <https://xeresrazor.github.io/Cadovafinity/baseplate/> and the
+standard bin page at <https://xeresrazor.github.io/Cadovafinity/bins/standard/>.

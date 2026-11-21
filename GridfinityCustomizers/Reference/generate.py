@@ -186,6 +186,23 @@ SECTIONS["vase_default"] = [
     (1.0505, SLICE_1X), (1.0515, SLICE_1X),
     (10.325, [("x", 0.0005, 15, 25), *GAPS_1X]), (10.675, [("x", 0.0005, 15, 25), *GAPS_1X]),
 ]
+# Through the features above the dividers' first layers, in 6-unit bins (d_height 37, layer 0.35,
+# d_bottom 1.05, tab wedge from 18.724 to 39.1 with its middle at 28.912): z 28.875 (mid-slab)
+# crosses the hollow tab where it opens through the -Y wall, z 36.95 is just under d_height
+# (the dividers' free top layer, or a lipless bin's top), z 38.72 is just above the pinch's mirror
+# line (d_height + 1.7) and z 23.975 (mid-slab) crosses the funnels under the tabs. The y probes
+# run through the -Y wall, the tab and its opening, beside the dividers.
+TAB_PROBE_1X = [("y", 5.3, -21.5, -5)]
+SECTIONS["vase_default"] += [(28.875, TAB_PROBE_1X), (36.95, TAB_PROBE_1X), (38.72, TAB_PROBE_1X)]
+# Auto tabs on 3 cells with 2 compartments: tabs 42 mm wide centered at x = -31.375 - d_edge and
+# 31.375 + d_edge, with funnels under them; the divider is at x = 0.
+TAB_PROBES_3X = [("y", -35.0, -21.5, -5), ("y", 20.0, -21.5, -5)]
+SECTIONS["vase_3x1_div2_auto"] = [(23.975, TAB_PROBES_3X), (28.875, TAB_PROBES_3X), (36.95, TAB_PROBES_3X),
+                                  (38.72, TAB_PROBES_3X)]
+# No lip: the bin ends at d_height = 37 (the top box of lines 141 to 142), and the pinch (QV6)
+# nicks the top of the outer wall. One compartment, a centered tab on the -Y wall at y = -41.75.
+TAB_PROBE_2X2 = [("y", 3.3, -42.5, -25), ("x", 20.0, 38, 42.5)]
+SECTIONS["vase_2x2_center_nolip"] = [(28.875, TAB_PROBE_2X2), (36.6, TAB_PROBE_2X2), (36.95, TAB_PROBE_2X2)]
 # nozzle 0.4, layer 0.2, d_bottom 0.6; dividers at x = +-13.917; the +X wall at x = 41.75.
 GAPS_2X_DIV3 = [("x", 0.0005, 35, 45), ("x", -19.9, 10, 18), ("x", 17.854, 10, 18)]
 SECTIONS["vase_2x1_div3_broken"] = [(8.7, GAPS_2X_DIV3), (8.9, GAPS_2X_DIV3)]

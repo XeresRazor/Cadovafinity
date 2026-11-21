@@ -73,4 +73,46 @@ else if (case == "base_2x2_corners")       { gridfinityBase(2, 2, l_grid, 0, 0, 
 else if (case == "base_2x2_baseplate")     { gridfinityBase(2, 2, l_grid, 1, 1, 0, 0.5, false, false); }
 else if (case == "base_1_5x1_half")        { gridfinityBase(1.5, 1, l_grid, 0, 0, 0, 0, true, false); }
 else if (case == "base_1x1_offset_neg")    { gridfinityBase(1, 1, l_grid, 0, 0, 2, -1.2, true, false); }
+else if (case == "spike_sphere") { sphere(r = r_f2); }
+else if (case == "spike_scoop") {
+    minkowski() {
+        translate([0, 0, -7]) linear_extrude(14) spike_outline();
+        sphere(r = r_f2);
+    }
+}
+else if (case == "spike_tab") {
+    minkowski() {
+        translate([0, 0, -7]) linear_extrude(14) difference() {
+            spike_outline();
+            offset(delta = r_f2) polygon([[0, 34.8], [15.85, 34.8], [0, 34.8 - 15.85 * tan(36)]]);
+        }
+        sphere(r = r_f2);
+    }
+}
+else if (case == "spike_cut3d") {
+    minkowski() {
+        difference() {
+            translate([0, 0, -7]) linear_extrude(14) spike_outline();
+            translate([10, 0, 7]) rotate([0, 90, 0]) translate([0, 0, -20]) linear_extrude(40)
+                offset(delta = r_f2) polygon([[0, 34.8], [3.5, 34.8], [0, 31.3]]);
+        }
+        sphere(r = r_f2 - 1/1000);
+    }
+}
+else if (case == "spike_tab_raw") {
+    translate([0, 0, -7]) linear_extrude(14) difference() {
+        spike_outline();
+        offset(delta = r_f2) polygon([[0, 34.8], [15.85, 34.8], [0, 34.8 - 15.85 * tan(36)]]);
+    }
+}
 // CASES: later tasks append `else if (case == "...") { ... }` blocks above this line.
+
+// The outline used by the fillet spike: like profile_cutter, three small squares and a scoop arc.
+module spike_outline() {
+    hull() {
+        translate([2.8, 2.8]) square(0.1);
+        translate([2.8, 33.4]) square(0.1);
+        translate([14, 33.4]) square(0.1);
+        translate([6, 12.5]) intersection() { circle(9.7); mirror([0, 1]) square(19.4); }
+    }
+}

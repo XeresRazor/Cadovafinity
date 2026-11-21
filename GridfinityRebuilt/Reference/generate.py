@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -21,7 +22,8 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "init_2x1x3", "init_2x1x3_lipless", "cut_move_marker", "cut_move_marker_dh0", "pattern_linear",
          "hole_style1", "hole_style2", "hole_style3", "hole_style2_off", "hole_refined",
          "base_1x1_style0", "base_2x1_style1", "base_2x2_style2", "base_1x1_style3", "base_1x1_style4",
-         "base_2x2_corners", "base_2x2_baseplate", "base_1_5x1_half", "base_1x1_offset_neg"]
+         "base_2x2_corners", "base_2x2_baseplate", "base_1_5x1_half", "base_1x1_offset_neg",
+         "spike_sphere", "spike_scoop", "spike_tab", "spike_cut3d", "spike_tab_raw"]
 
 # Cases that reuse a scad case with extra OpenSCAD defines. A later -D overrides the file's
 # own assignment, and derived values such as d_magic (computed in standard.scad from d_wall)
@@ -60,6 +62,7 @@ def run_case(name):
     defines = [arg for d in extra for arg in ("-D", d)]
     STL_DIR.mkdir(exist_ok=True)
     stl = STL_DIR / f"{name}.stl"
+    start = time.monotonic()
     try:
         subprocess.run(
             [OPENSCAD, "-o", str(stl), "--export-format", "asciistl",
@@ -72,6 +75,7 @@ def run_case(name):
         raise SystemExit(
             f"generate.py: case {name!r} failed (OpenSCAD exit {e.returncode})"
         )
+    print(f"{name}: OpenSCAD took {time.monotonic() - start:.1f}s", file=sys.stderr)
     return parse_ascii_stl(stl)
 
 

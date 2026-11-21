@@ -1,4 +1,5 @@
 [
   { "id": "lidded",    "package-path": "LiddedBin",             "product": "lidded-bin",           "site-path": "bins/lidded" },
-  { "id": "baseplate", "package-path": "GridfinityCustomizers", "product": "gridfinity-baseplate", "site-path": "baseplate" }
+  { "id": "baseplate", "package-path": "GridfinityCustomizers", "product": "gridfinity-baseplate", "site-path": "baseplate" },
+  { "id": "standard",  "package-path": "GridfinityCustomizers", "product": "gridfinity-bin",       "site-path": "bins/standard" }
 ]

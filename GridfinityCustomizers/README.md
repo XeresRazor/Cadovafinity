@@ -211,22 +211,22 @@ slicer must agree on the line width and the layer height.
 
 The controls, in the order the bin tab lists them. Every default comes from `VaseInput.defaults`
 and every range from `VaseLimits`. A control is listed only when the build reads it. The first
-three are listed on both tabs; the bin tab lists all but Magnet holes, and the base tab lists only
+three are listed on both tabs; the bin tab can list every control but Magnet holes, and the base tab lists only
 Line width, Layer height, Bottom layers, Magnet holes, Base attachment and Color.
 
 | Control | Shown | Range | Default | OpenSCAD |
 |---|---|---|---|---|
 | Line width | both tabs | 0.25 to 1 mm, step 0.05 | 0.6 | `nozzle` |
 | Layer height | both tabs | 0.1 to 0.6 mm, step 0.05, at most the line width | 0.35 | `layer` |
-| Bottom layers | both tabs | 0 to 10 | 3 | `bottom_layer` |
+| Bottom layers | both tabs | 0 to 10, at most a 5 mm floor | 3 | `bottom_layer` |
 | Grid width | bin | 1 to 6 cells | 1 | `gridx` |
 | Grid depth | bin | 1 to 6 cells | 1 | `gridy` |
 | Height style | bin | 7 mm units, Internal height, Overall height | 7 mm units | `gridz_define` |
-| Compartments | bin | 1 to 12, at most 3 per grid cell, at most 3500 divider slabs | 2 | `n_divx` |
-| Tab style | bin | Continuous, Broken, Auto, Right, Center, Left, None | Continuous | `style_tab` |
-| Funnels | Tab style is not None | on, off | on | `enable_funnel` |
+| Compartments | bin | 1 to 12, at most 3 per grid cell, at most 3000 divider slabs | 2 | `n_divx` |
 | Stacking lip | bin | on, off | on | `enable_lip` |
 | Pinch | Stacking lip on | on, off | on | `enable_pinch` |
+| Tab style | bins that can have tabs | Continuous, Broken, Auto, Right, Center, Left, None | Continuous | `style_tab` |
+| Funnels | bins whose tabs can have funnels | on, off | on | `enable_funnel` |
 | Scoop | bin | on, off | on | `enable_scoop_chamfer` |
 | Front inset | Scoop on | on, off | on | `enable_inset` |
 | Base attachment | both tabs | All cells, Corners, Edges, Auto, None | All cells | `style_base` |
@@ -236,23 +236,41 @@ Line width, Layer height, Bottom layers, Magnet holes, Base attachment and Color
 Exactly one height control is listed after Height style, by its value: Height (2 to 12 units,
 step 1, default 6, `gridz`), Internal height (6.8 to 76.8 mm, step 1, default 34.8) or Overall
 height (17.8 to 87.8 mm, step 1, default 45.8). Internal height and Overall height also list Snap
-to 7 mm (on, off, default off, `enable_zsnap`). The three ranges describe the same bins as 2 to 12
-units, and 34.8 mm inside and 45.8 mm overall are the same bin as 6 units. In Overall height the
-lip, 3.8 mm, is part of the height.
+to 7 mm (on, off, default off, `enable_zsnap`). Internal height, and Overall height with the
+stacking lip, describe the same bins as 2 to 12 units (storage heights of 9 to 79 mm), and 34.8 mm
+inside and 45.8 mm overall are the same bin as 6 units. In Overall height with the lip, the lip
+(3.8 mm) is part of the height. Without the lip the original subtracts nothing, so Overall height
+gives storage heights of 12.8 to 82.8 mm, and up to 86 mm with Snap to 7 mm (87.8 mm rounds up to
+91 mm).
+
+Tab style is listed only for bins that can have tabs: more than 3 units, and tabs that stay above
+the bed (see the differences below). An Overall height bin's height depends on the lip, so
+Stacking lip and Pinch come before the tabs. Funnels is listed only when the bin's tabs can have
+funnels: tabs (a tab style other than None) and compartments wider than 31.2 mm plus four line
+widths, 33.6 mm at the default line width (so no 1-cell bin with 2 or 3 compartments has them). Both conditions come from
+the model (`VaseGeometry.tabsPossible` and `funnelsPossible`), so the page lists them exactly
+when they change the bin.
+
+Bottom layers is also limited by the floor it makes, `layer * bottom_layer`: at most 5 mm (the
+base height), so layer height 0.6 mm allows 8 bottom layers and 0.55 mm allows 9. The page lowers
+the bottom layers to fit, and its description reports what the parts get.
 
 ### Limits
 
 The ranges keep every bin in them buildable in a browser. The build time of a bin with dividers
 follows the number of divider slabs: one layer-tall block per layer and divider, which is the
-number of layers times the dividers. The page allows at most 3500 slabs, and lowers the number of
+number of layers times the dividers. The page allows at most 3000 slabs, and lowers the number of
 compartments to stay under that. Tall bins with thin layers therefore allow fewer compartments: a
-6 x 6 bin, 12 units tall, at layer height 0.1 mm allows 5 compartments, not 12.
+6 x 6 bin, 12 units tall, at layer height 0.1 mm allows 4 compartments, not 12.
 
 The benchmark (`docs/superpowers/notes/2026-11-21-vase-build-times.md`, release build on an M4
-Max) keeps every bin in range under 5 s of CPU time. The slowest, a 6 x 6 x 12 bin at layer 0.1
-mm with 5 compartments and broken tabs (3144 slabs), takes 4.2 s of CPU time (0.49 s wall time).
-At the cap, shorter bins take 3.7 to 4.0 s. Twelve compartments at layer 0.1 mm would take 8.3 s.
-The cap leaves about 14 to 16 percent under the 5 s rule.
+Max) times the whole download, the build and the 3MF export, and keeps every bin in range under
+5 s of CPU time. The slowest, a 6 x 6 bin with an internal height of 72.8 mm at layer 0.1 mm with
+5 compartments and broken tabs (2984 slabs), takes 4.1 s of CPU time end to end (0.6 s wall
+time), with a peak memory of about 340 MB, 120,000 triangles and a 1.2 MB 3MF. The other bins at
+the cap take 3.3 to 4.1 s; the default bin takes 1.1 s and the base 0.45 s. The cap leaves about
+18 percent under the 5 s rule. The largest download is about 136,000 triangles and 1.3 MB (line
+width 1.0), and the most memory any download needs is about 360 MB.
 
 The thinnest margins of the ranges build cleanly. At line width 1.0 the pinch's corner cut keeps 0.346
 mm of wall, and a 1 x 1 bin with three broken tabs has a tab cutter 1.0 mm long. Its geometry matches OpenSCAD
@@ -269,6 +287,10 @@ have no length left, hence the limit of 3 per cell.
 - The page lists Pinch only with the stacking lip. In the original, the pinch also runs without the lip and nicks
   the outer top edge of the lipless wall; the page passes `pinch = false` without the lip. The
   model itself matches the original in both cases.
+- The page keeps the floor (`layer * bottom_layer`) at most 5 mm thick. In the original, a thicker
+  floor (10 layers of 0.6 mm, for example) leaves the top of the base's shell and ribs above its
+  last cut, which reaches only the base height: a ring floating over the cross, which cannot print.
+  The model reproduces the original; the page lowers the bottom layers instead.
 - The tab angle (`a_tab`) is fixed at 40 degrees and is not offered.
 - `type` (bin or base) is replaced by the two models, "Vase bin" and "Vase base".
 - The height styles' lip allowance (3.8 mm) is not offered as a control.
@@ -278,8 +300,14 @@ have no length left, hence the limit of 3 per cell.
 - A cap on the compartments alone (12 per bin at every layer height) takes 7.7 to 8.3 s of CPU time
   for the 6 x 6 x 12 bin at layer 0.1 mm. A cap on the slab count follows the cost, and keeps a
   limit of 12 compartments where the layers are thicker.
-- A cap of 4000 slabs passes natively, but leaves only 3 to 6 percent under 5 s (4.70 to 4.83 s
-  for the slowest bin), too little for the slower browser build. A cap of 4500 does not pass.
+- A cap of 3200 or 3500 slabs keeps the 6 x 6 x 12 bin at layer 0.1 mm with 5 compartments (3144
+  slabs), whose download takes 4.1 to 4.4 s (median 4.3 s): at or past the 14 percent margin the
+  standard bin keeps. A cap of 3100 lets an internal height of 74.8 mm at layer 0.1 mm keep 5
+  compartments (3064 slabs, 4.2 s), too close to it. A cap of 4000 slabs passes natively, but
+  leaves only 3 to 6 percent (4.70 to 4.83 s for the slowest bin's build alone), too little for
+  the slower browser build. A cap of 4500 does not pass.
+- The floor limit could instead extend the base's last cut up to the floor's top. The page keeps
+  the original's geometry and limits the input.
 - Raising the layer minimum or lowering the maximum height or grid: neither sets the time without
   dividers (6 x 6 x 12 with one compartment at layer 0.1 mm takes 1.1 s), so they would remove bins
   that build quickly.
@@ -328,6 +356,12 @@ limits of the bin and the vase come from them: run
 `GRIDFINITY_BENCH=1 swift test --skip-update -c release -Xswiftc -enable-testing --no-parallel --filter BinBuildTime`
 (or `VaseBuildTime`; see the notes named above for the extra variables).
 
+`VaseSoundnessTests.swift` builds vase bins and bases at the corners
+of the ranges, as the page validates them, and checks that each part is one solid (cavities
+aside) with its lowest point on the bed, that every layer of a bin has one outer outline, the one
+the slicer's spiral traces (except where the original's dividers stand free, above their last
+slab), and that a base has nothing but the X cross above its foot. The suite has __CUST__ tests, all passing.
+
 ## Reference models
 
 The reference harness runs the original OpenSCAD files (`gridfinity-rebuilt-baseplate.scad`, and
@@ -355,7 +389,9 @@ python3 -I Reference/generate.py thin_2x2   # one case
 - The sections: cases listed in `SECTIONS` also record horizontal cross-sections (area, loop count
   and probe lengths), sliced from the full-precision STL, which
   `expectSectionsMatchReference` (in `GridfinityTestSupport`) compares with the Swift geometry.
-  The magic slices are visible in them. `python3 -I Reference/generate.py --section STL Z [AXIS AT FROM TO]...`
+  The magic slices are visible in them. The whole-bin sections cross both slab parities, the
+  magic slice, the hollow tab where it opens through the wall, the funnels, the dividers' top
+  layer, the pinch and the lipless top. `python3 -I Reference/generate.py --section STL Z [AXIS AT FROM TO]...`
   prints one section of any ASCII STL, and `--self-test` checks the section code against a
   calibration tube.
 - The image export: `GRIDFINITY_IMAGES=<dir> swift test --skip-update --filter VaseImageExport`

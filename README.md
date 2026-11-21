@@ -30,7 +30,7 @@ The fit defaults are starting values chosen from measurements of the model, then
 
 A Gridfinity bin for a slicer's spiral vase mode, with dividers, label tabs, a scoop and a stacking lip, and the base that presses into the X-shaped slots in its floor. The bin is one solid and the slicer prints only its outline: hairline cuts of 0.001 mm in the model make that outline trace double walls and dividers, so the preview cannot show them. The page has two downloads, **Vase bin** and **Vase base** (print one base per slotted cell, separately).
 
-Slicer settings for both parts: spiral vase mode, line width equal to the page's **Line width**, layer height equal to **Layer height**, bottom layers equal to **Bottom layers**, and no top layers. The page's description repeats your values. Grid size is 1 to 6 cells, height 2 to 12 units (or an internal or overall height in mm), and compartments are limited to 3 per cell and to a total number of divider layers, so tall bins with thin layers allow fewer. See the [`GridfinityCustomizers` README](GridfinityCustomizers/README.md) for every control.
+Slicer settings for both parts: spiral vase mode, line width equal to the page's **Line width**, layer height equal to **Layer height**, bottom layers equal to **Bottom layers**, and no top layers. The page's description repeats your values. Grid size is 1 to 6 cells, height 2 to 12 units (or an internal or overall height in mm), compartments are limited to 3 per cell and to a total number of divider layers, so tall bins with thin layers allow fewer, and the bottom layers to a 5 mm floor. See the [`GridfinityCustomizers` README](GridfinityCustomizers/README.md) for every control.
 
 ### Baseplate
 
@@ -79,7 +79,7 @@ To build the customizer page locally you need the Swift 6.4.0 toolchain from swi
 
 - **LiddedBin** is a port of "Gridfinity Bins with Lids" by smkent (GitHub) / bulbasaur0 (Printables), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). See `LiddedBin/LICENSE` for the attribution and the list of changes.
 - **GridfinityRebuilt** is MIT licensed, and its `LICENSE` carries the notices of gridfinity-rebuilt-openscad (Kenneth Hodson) and of Gridfinity (Zachary Freedman and Voidstar Lab LLC).
-- **GridfinityCustomizers** (the baseplate and standard bin pages) is MIT licensed: its baseplate and bin are ports of [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth Hodson, for the Gridfinity system by Zachary Freedman and Voidstar Lab LLC. Its `LICENSE` carries both notices.
+- **GridfinityCustomizers** (the baseplate, standard bin and spiral vase pages) is MIT licensed: its pages port `gridfinity-rebuilt-baseplate.scad`, `gridfinity-rebuilt-bins.scad` and `gridfinity-spiral-vase.scad` from [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth Hodson, on the Gridfinity system by Zachary Freedman and Voidstar Lab LLC. Its `LICENSE` carries both notices.
 - [Cadova](https://github.com/tomasf/Cadova) and its dependencies are listed on the customizer page under its licenses link.
 
 Ported by David Green.

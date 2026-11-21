@@ -112,6 +112,17 @@ VASE_DEFS_CASES.update({
     "m_inset_3x2": ("inset", ["gridx=3", "gridy=2", "gridz=4"]),
 })
 
+# The funnels (Task 8): profile_tabscoop (lines 466 to 468) and both funnel pieces placed as in
+# gridfinityVase (lines 122 to 125 and 136 to 139). gridx=2 n_divx=1 style_tab=0: me = 55.9, two
+# funnels from gridx; gridx=3 n_divx=2 style_tab=2: me = 35.15, one funnel per auto tab.
+VASE_DEFS_CASES.update({
+    "m_tabscoop": ("tabscoop", ["gridx=3", "n_divx=2"]),
+    "m_funnel_out_2x1_s0": ("funnel_out", ["gridx=2", "n_divx=1", "style_tab=0"]),
+    "m_funnel_in_2x1_s0": ("funnel_in", ["gridx=2", "n_divx=1", "style_tab=0"]),
+    "m_funnel_out_3x1_s2": ("funnel_out", ["gridx=3", "n_divx=2", "style_tab=2"]),
+    "m_funnel_in_3x1_s2": ("funnel_in", ["gridx=3", "n_divx=2", "style_tab=2"]),
+})
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -142,6 +153,13 @@ if (case == "scoop_ramp") transform_scoop() polygon([[0,0],[d_ramp,d_ramp],[d_ra
 if (case == "scoop_wall") intersection() { block_vase();
     translate([0,gridy*l_grid/2-0.25-d_wall2/2,d_height/2+0.1]) cube([gridx*l_grid,d_wall2,d_height-0.2],center=true); }
 if (case == "inset") block_inset();
+if (case == "tabscoop") profile_tabscoop(m);
+if (case == "funnel_out") { $dh = d_height;
+    pattern_linear((n_st==0?n_divx>1?n_divx:gridx:1), 1, (gridx*l_grid-r_fo1)/(n_st==0?n_divx>1?n_divx:gridx:1))
+    transform_funnel() block_funnel_outside(); }
+if (case == "funnel_in") { $dh = d_height;
+    pattern_linear((n_st==0?n_divx>1?n_divx:gridx:1), 1, (gridx*l_grid-r_fo1)/(n_st==0?n_divx>1?n_divx:gridx:1))
+    transform_funnel() block_funnel_inside(); }
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

@@ -17,6 +17,14 @@ struct VaseImageExport {
         ("m_scoop_ramp", { VaseGeometry(try VaseReference.configuration("m_scoop_ramp")).scoopRamp() }),
         ("m_scoop_wall", { VaseGeometry(try VaseReference.configuration("m_scoop_wall")).scoopWall() }),
         ("m_inset", { VaseGeometry(try VaseReference.configuration("m_inset")).inset() }),
+        ("m_funnel_out_3x1_s2", {
+            let g = VaseGeometry(try VaseReference.configuration("m_funnel_out_3x1_s2"))
+            return g.funnelPattern(g.funnelOutside())
+        }),
+        ("m_funnel_in_3x1_s2", {
+            let g = VaseGeometry(try VaseReference.configuration("m_funnel_in_3x1_s2"))
+            return g.funnelPattern(g.funnelInside())
+        }),
     ]
 
     @Test(.enabled(if: directory != nil))

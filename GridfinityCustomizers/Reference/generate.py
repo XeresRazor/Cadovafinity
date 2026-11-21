@@ -1,13 +1,16 @@
-"""Runs OpenSCAD on gridfinity-rebuilt-baseplate.scad and gridfinity-rebuilt-bins.scad for each reference case and records volume and bounding box.
+"""Runs OpenSCAD on gridfinity-rebuilt-baseplate.scad, gridfinity-rebuilt-bins.scad and gridfinity-rebuilt-lite.scad for each reference case and records volume and bounding box.
 
-The baseplate file and the bins file run their model at include time, so they are run directly
-with -D overrides.
+The baseplate file, the bins file and the lite file run their model at include time, so they are
+run directly with -D overrides.
 Cases in DEFS_CASES test the cutter modules on their own. They run a wrapper written to
 Reference/generated/baseplate-defs.scad at run time (the original is never edited): the baseplate
 source with its top-level gridfinityBaseplate call removed, its includes made absolute, and a
 `case` selector appended; see defs_scad().
 Cases in LIPFIX_CASES run a patched copy of the bins file, Reference/generated/bins-lipfix.scad,
 that passes the lip style to gridfinityInit; see lipfix_scad().
+Cases in LITE_LIPFIX_CASES run the same patch of the lite file, Reference/generated/lite-lipfix.scad;
+see lite_lipfix_scad(). Cases in LITE_PIECE_CASES run Reference/generated/lite-defs.scad, the lite
+file without its model call plus modules for the pieces of gridfinityLite; see lite_defs_scad().
 
 Volume and bounds are measured on OpenSCAD's full-precision ASCII STL. The STL kept in
 Reference/stl/ for the symmetric-difference check then has every coordinate rounded to float32,
@@ -306,6 +309,7 @@ DERIVED_CASES = {
     "derived_4x1_wide": ["gridx=4", "n_divx=1"],
     "derived_tab36_center": ["a_tab=36", "gridx=3", "n_divx=2", "style_tab=4"],
 }
+LITE_SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-rebuilt-lite.scad").resolve()
 OUT = HERE / "reference.json"
 GENERATED_DIR = HERE / "generated"
 STL_DIR = HERE / "stl"
@@ -393,6 +397,97 @@ CASES.update(BIN_CASES)
 # Bin cases run on the patched copy written by lipfix_scad() instead of the bins file.
 LIPFIX_CASES = {"bins_lip1_mode2_fixed", "bins_lip2_mode2_fixed", "bins_lip0_patched"}
 
+# Lite bins: gridfinity-rebuilt-lite.scad run directly with -D defines (it builds its model on
+# include). The file's defaults apply otherwise: 3x3x6, divx = divy = 2, style_tab = 1,
+# style_hole = 0, bottom_layer = 1, style_lip = 0, gridz_define = 0.
+LITE_CASES = {
+    "lite_default": [],
+}
+CASES.update(LITE_CASES)
+
+# Lite cases run on the patched copy written by lite_lipfix_scad() instead of the lite file (Q31).
+LITE_LIPFIX_CASES = set()
+
+# Lite cases run on the piece wrapper written by lite_defs_scad(); each sets `case`.
+LITE_PIECE_CASES = set()
+
+# gridfinity-rebuilt-lite.scad's top-level model call, removed by lite_defs_scad().
+LITE_TOP_LEVEL = (
+    'color("tomato")\n'
+    'gridfinityLite(gridx, gridy, gridz, gridz_define, style_lip, enable_zsnap, l_grid, div_base_x, '
+    'div_base_y, style_hole, only_corners) {\n'
+    '    cutEqual(n_divx = divx, n_divy = divy, style_tab = style_tab, scoop_weight = 0);\n'
+    '}\n'
+)
+
+# The pieces of gridfinityLite as modules. Each body is copied from lines 65 to 136 of the lite
+# file; lite_defs_scad() checks that every copied expression occurs in the source as often as
+# LITE_COPIED says, so a change to the source cannot go unnoticed. `length` is gridfinityLite's
+# parameter, which the file's call sets to l_grid.
+LITE_SELECTOR = """
+case = "";
+length = l_grid;
+module lite_children() { cutEqual(n_divx = divx, n_divy = divy, style_tab = style_tab, scoop_weight = 0); }
+module lite_bin() { gridfinityInit(gridx, gridy, height(gridz, gridz_define, style_lip, enable_zsnap), 0, length) lite_children(); }
+module lite_core() {
+    intersection() {
+        difference() {
+            gridfinityBase(gridx, gridy, length, div_base_x, div_base_y, style_hole, -d_wall*2, false, only_corners=only_corners);
+            translate([-gridx*length/2,-gridy*length/2,2*h_base])
+            cube([gridx*length,gridy*length,1000]);
+        }
+        translate([0,0,-1])
+        rounded_rectangle(gridx*length-0.5005-d_wall*2, gridy*length-0.5005-d_wall*2, 1000, r_f2);
+        translate([0,0,bottom_layer])
+        rounded_rectangle(gridx*1000, gridy*1000, 1000, r_f2);
+    }
+}
+module lite_slab() { translate([0,0,h_base+d_clear]) rounded_rectangle(gridx*length-0.5005-d_wall*2, gridy*length-0.5005-d_wall*2, h_base, r_f2); }
+module lite_tall() { translate([0,0,-4*h_base]) gridfinityInit(gridx, gridy, height(20,0), 0, length) lite_children(); }
+// The tall bin's cutters alone, with the special variables gridfinityInit sets for its children.
+module lite_tall_cuts() { translate([0,0,-4*h_base]) { $gxx = gridx; $gyy = gridy; $dh = height(20,0); $dh0 = 0; $style_lip = 0; lite_children(); } }
+module lite_hollow_a() { difference() { union() { lite_core(); lite_slab(); } lite_tall(); } }
+module lite_hollow_b() { difference() { lite_core(); lite_tall(); } }
+module lite_part_a() {
+    difference() {
+        union() { lite_bin(); gridfinityBase(gridx, gridy, length, div_base_x, div_base_y, style_hole, only_corners=only_corners); }
+        lite_hollow_a();
+    }
+}
+module lite_part_b() {
+    difference() {
+        translate([0,0,-1.6]) difference() {
+            difference() { lite_bin(); lite_hollow_b(); }
+            translate([0,0,9]) rounded_rectangle(gridx*1000, gridy*1000, gridz*1000, gridz);
+        }
+        rounded_rectangle(gridx*1000, gridy*1000, 5, r_f2);
+    }
+}
+if (case == "core") lite_core();
+if (case == "slab") lite_slab();
+if (case == "hollow_a") lite_hollow_a();
+if (case == "hollow_b") lite_hollow_b();
+if (case == "part_a") lite_part_a();
+if (case == "part_b") lite_part_b();
+if (case == "whole") union() { lite_part_a(); lite_part_b(); }
+if (case == "tall_section") intersection() { lite_tall_cuts(); translate([-1000, -1000, -1]) cube([2000, 2000, 12.25]); }
+"""
+
+# Expressions LITE_SELECTOR copies from the lite source, with how often each occurs there.
+LITE_COPIED = {
+    "gridfinityBase(gridx, gridy, length, div_base_x, div_base_y, style_hole, -d_wall*2, false, only_corners=only_corners);": 2,
+    "translate([-gridx*length/2,-gridy*length/2,2*h_base]) cube([gridx*length,gridy*length,1000]);": 2,
+    "translate([0,0,-1]) rounded_rectangle(gridx*length-0.5005-d_wall*2, gridy*length-0.5005-d_wall*2, 1000, r_f2);": 2,
+    "translate([0,0,bottom_layer]) rounded_rectangle(gridx*1000, gridy*1000, 1000, r_f2);": 2,
+    "translate([0,0,h_base+d_clear]) rounded_rectangle(gridx*length-0.5005-d_wall*2, gridy*length-0.5005-d_wall*2, h_base, r_f2);": 1,
+    "translate([0,0,-4*h_base]) gridfinityInit(gridx, gridy, height(20,0), 0, length)": 2,
+    "gridfinityInit(gridx, gridy, height(gridz, gridz_define, style_lip, enable_zsnap), 0, length)": 2,
+    "gridfinityBase(gridx, gridy, length, div_base_x, div_base_y, style_hole, only_corners=only_corners);": 1,
+    "translate([0,0,-1.6])": 1,
+    "translate([0,0,9]) rounded_rectangle(gridx*1000, gridy*1000, gridz*1000, gridz);": 1,
+    "rounded_rectangle(gridx*1000, gridy*1000, 5, r_f2);": 1,
+}
+
 # Cases run through the definitions-only wrapper (defs_scad()) instead of the baseplate file.
 DEFS_CASES = {
     "cutter_weight", "cutter_skeleton", "cutter_countersink", "cutter_counterbore",
@@ -419,6 +514,55 @@ def replace_once(text, old, new):
     if text.count(old) != 1:
         raise SystemExit(f"generate.py: expected exactly one occurrence of {old!r}, found {text.count(old)}")
     return text.replace(old, new)
+
+
+def replace_count(text, old, new, count):
+    if text.count(old) != count:
+        raise SystemExit(f"generate.py: expected {count} occurrences of {old!r}, found {text.count(old)}")
+    return text.replace(old, new)
+
+
+def lite_lipfix_scad():
+    """Writes Reference/generated/lite-lipfix.scad and returns its path.
+
+    The lite source with `style_lip` passed to the two gridfinityInit calls of the bin itself
+    (Q31: the original passes only `length`, so the wall and the cutters always keep the stacking
+    lip). The tall bin of the hollow, at height(20, 0), keeps the regular lip.
+    """
+    text = LITE_SCAD.read_text()
+    text = replace_count(
+        text,
+        "height(gridz, gridz_define, style_lip, enable_zsnap), 0, length)",
+        "height(gridz, gridz_define, style_lip, enable_zsnap), 0, length, style_lip)",
+        2,
+    )
+    lib = "gridfinity-rebuilt-utility.scad"
+    text = replace_once(text, f"include <{lib}>", f"include <{LITE_SCAD.parent / lib}>")
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / "lite-lipfix.scad"
+    out.write_text(text)
+    return out
+
+
+def lite_defs_scad():
+    """Writes Reference/generated/lite-defs.scad and returns its path.
+
+    The lite source without its top-level model call, its include made absolute, and
+    LITE_SELECTOR appended, so the pieces of gridfinityLite can be rendered alone.
+    """
+    text = LITE_SCAD.read_text()
+    flat = " ".join(text.split())
+    for snippet, count in LITE_COPIED.items():
+        found = flat.count(" ".join(snippet.split()))
+        if found != count:
+            raise SystemExit(f"generate.py: lite source has {found} copies of {snippet!r}, expected {count}")
+    text = replace_once(text, LITE_TOP_LEVEL, "")
+    lib = "gridfinity-rebuilt-utility.scad"
+    text = replace_once(text, f"include <{lib}>", f"include <{LITE_SCAD.parent / lib}>")
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / "lite-defs.scad"
+    out.write_text(text + LITE_SELECTOR)
+    return out
 
 
 def defs_scad():
@@ -506,6 +650,12 @@ def case_source(name):
         return defs_scad(), CASES[name]
     if name in LIPFIX_CASES:
         return lipfix_scad(), CASES[name]
+    if name in LITE_LIPFIX_CASES:
+        return lite_lipfix_scad(), CASES[name]
+    if name in LITE_PIECE_CASES:
+        return lite_defs_scad(), CASES[name]
+    if name.startswith("lite_"):
+        return LITE_SCAD, CASES[name]
     if name in BIN_CASES:
         return BINS_SCAD, CASES[name]
     return SCAD, CASES[name]

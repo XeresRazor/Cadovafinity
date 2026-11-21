@@ -13,6 +13,7 @@ planned.
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
 - `gridfinity-bin`, the executable: the standard bin customizer page's project.
 - `gridfinity-vase`, the executable: the spiral vase customizer page's project.
+- `gridfinity-lite`, the executable: the lite bin customizer page's project.
 
 ## The baseplate page
 
@@ -365,7 +366,9 @@ slab), and that a base has nothing but the X cross above its foot. The suite has
 ## Reference models
 
 The reference harness runs the original OpenSCAD files (`gridfinity-rebuilt-baseplate.scad`, and
-for cases named `bins_*` `gridfinity-rebuilt-bins.scad`, and `gridfinity-spiral-vase.scad`) and
+for cases named `bins_*` `gridfinity-rebuilt-bins.scad`, for cases named `lite_*`
+`gridfinity-rebuilt-lite.scad` (also a patched copy, `Reference/generated/lite-lipfix.scad`, and a
+wrapper of its pieces, `Reference/generated/lite-defs.scad`), and `gridfinity-spiral-vase.scad`) and
 records each case's volume and bounding box in `Reference/reference.json`, plus an STL per case.
 OpenSCAD is required, and the original source is expected at
 `../../Lidded Bins/gridfinity-rebuilt-openscad/` relative to this directory.

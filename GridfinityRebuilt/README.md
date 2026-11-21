@@ -116,7 +116,7 @@ OpenSCAD is required (`/opt/homebrew/bin/openscad`). The script runs `Reference/
 with `$fn = 64`, writes `Reference/reference.json` and `Reference/stl/<case>.stl`.
 `Reference/stl/` is generated and git-ignored.
 
-The suite has 94 tests, all passing (one is a known issue by design: a test that records that an inverted cube is an invalid mesh).
+The suite has 103 tests, all passing (one is a known issue by design: a test that records that an inverted cube is an invalid mesh).
 
 ## Known limits
 

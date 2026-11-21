@@ -65,11 +65,11 @@ every range from `BinLimits`. A control is listed only when the build reads it.
 | Lip style | always | Regular lip, No lip, No lip (same height) | Regular lip | `style_lip` |
 | Interior | always | Compartments, Cylinders, Solid | Compartments | `divx`, `divy`, `cdivx`, `cdivy` |
 | Compartments X | Compartments | 1 to 8, at most 4 per grid cell | 1 | `divx` |
-| Compartments Y | Compartments | 1 to 8, at most 4 per grid cell | 1 | `divy` |
+| Compartments Y | Compartments | 1 to 8, at most 4 per grid cell (2 with a scoop under a tab across the compartment) | 1 | `divy` |
 | Tab style | Compartments, bin 21 mm or taller | Full, Auto, Left, Center, Right, None | Auto | `style_tab` |
 | Scoop | Compartments | 0 to 1, step 0.1 | 1 | `scoop` |
-| Cylinders X | Cylinders | 1 to 12 | 3 | `cdivx` |
-| Cylinders Y | Cylinders | 1 to 12 | 2 | `cdivy` |
+| Cylinders X | Cylinders | 1 to 10 (at most 100 overlapping pairs along X) | 3 | `cdivx` |
+| Cylinders Y | Cylinders | 1 to 10 (at most 100 overlapping pairs along Y) | 2 | `cdivy` |
 | Cylinder diameter | Cylinders | 1 to 40 mm | 10 | `cd` |
 | Cylinder height | Cylinders | 0.5 to 80 mm | 1 | `ch` |
 | Recess depth | Cylinders | 0 to 80 mm | 1 | `c_depth` |
@@ -83,8 +83,17 @@ every range from `BinLimits`. A control is listed only when the build reads it.
 
 Exactly one height control is listed, by Height style: Height (2 to 12 units, step 1, default 6,
 `gridz`), Internal height (6.8 to 76.8 mm, step 1, default 34.8) or Overall height (14 to 84 mm,
-step 1, default 42). Every height style gives storage heights of 9 to 79 mm, and 34.8 mm inside and
-42 mm overall are the same bin as 6 units. The lip stands above the Overall height by 3.55 mm.
+step 1, default 42). 34.8 mm inside and 42 mm overall are the same bin as 6 units. The lip stands
+above the Overall height by 3.55 mm.
+
+The storage height (`$dh`, from the top of the feet to the top of the wall) depends on the lip
+style:
+
+| Lip style | Storage height | With Snap to 7 mm |
+|---|---|---|
+| Regular lip | 9 to 79 mm in every height style | 9 to 79 mm |
+| No lip | 9 to 79 mm; with Overall height 9 to 75.45 mm, since the original takes the lip out of the overall height (Q2) and the minimum rises by the lip | 9 to 79 mm |
+| No lip (same height) | 12.55 to 82.55 mm in every height style: the original adds the lip's 3.548 mm (Q2) | 16 to 86 mm |
 
 ### Limits
 
@@ -92,13 +101,26 @@ The ranges come from the build-time benchmark in
 `docs/superpowers/notes/2026-11-21-bin-build-times.md`. The rule: every configuration in range
 builds natively in under 5 s of CPU time in a release build, since the page builds on one thread in
 WebAssembly. The slowest bin in range (6x6x12, 8 x 8 compartments, no tabs, base division 2, slit
-holes) takes 4.32 s of CPU time (0.38 s wall time). Nine compartments per axis take 4.68 s and ten
-5.16 s, so the maximum is 8.
+holes) takes 4.29 s of CPU time to build (0.50 s wall time) and 4.10 s for the download with its
+3MF. Nine compartments per axis take 4.68 s and ten 5.16 s, so the maximum is 8.
 
-The page offers Base division Auto, 1 and 2 only. `BaseDivision` in the code still has the original's
+Cylinders are limited by count and by overlap. Cylinders along X or Y that are longer than their
+spacing overlap their neighbors on the same axis, and each overlapping pair adds a boolean:
+`validated()` lowers the count along the axis until at most 100 pairs overlap
+(`BinLimits.maxOverlappingCylinderPairs`, `BinDesign.overlappingCylinderPairs`). The slowest
+cylinder bins in range take 3.90 s of CPU time for the download (6x6x12, 10 x 10 vertical
+cylinders, base division 2, slit holes); 11 x 11 vertical cylinders take 4.16 to 4.38 s, 12 x 12
+4.51 to 4.56 s, and 8 x 8 along Y, 160 mm long (200 pairs), 4.94 to 5.12 s.
+
+Peak memory and the browser were not part of the benchmark. Measured once with the release
+`gridfinity-bin`, the slowest compartment bins peak at 873 MB (no tabs) and 912 MB (auto tabs) of
+resident memory natively, with a 3MF of 328k triangles (26.3 MB uncompressed, 3.9 MB zipped),
+against 117 MB and 41k triangles for the default bin. Nothing was timed or measured in a browser.
+
+The page offers Base division Auto, 1 and 2 only. `BaseDivision` in the code has the original's
 five values (Auto, 1, 2, 3, 4), so a configuration that reproduces the original builds, but 3 and 4
 build too slowly for the page: every foot is a separate solid, 4 is 576 feet on a 6x6 bin (4.4 s of
-CPU time solid, 10.1 s with 12 x 12 compartments), and 3 still takes 5.9 s with 8 x 8 compartments
+CPU time solid, 10.1 s with 12 x 12 compartments), and 3 takes 5.9 s with 8 x 8 compartments
 and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
 
 ### Differences from the original
@@ -111,15 +133,35 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
   its stacking lip. The port passes the lip style to the wall and the cutters. The configuration
   `BinConfiguration.openSCADOriginal` turns this off and reproduces the file exactly.
 - Internal block height is offered only for the Solid interior. With compartments the original
-  moves the cutters down by the difference, which cuts the whole reduced block.
+  moves the cutters down by the difference, which cuts the whole reduced block (Q3). With
+  cylinders the original lowers the block to the internal height and `cut_move` places the recess
+  and the cylinders at its top (`$dh0 + h_base`). A Recess depth larger by the difference puts the
+  cylinders at the same height and cuts the block down to the same recess floor; it differs only
+  by the thin part of the block between the recess and the wall above that floor (1653 mm^3 of
+  84329 mm^3 on a 2x2x6 bin with internal height 12). The page keeps the Recess depth as the one
+  control for the cylinders' height.
 - Only corners is offered only for hole styles 1 to 3 (Magnet, Magnet and screw, Magnet and screw
-  with the printable slit). With style 0 or 4 the original still cuts four plain magnet holes.
+  with the printable slit). With style 0 the original cuts four plain magnet holes (Q22),
+  and with style 4 four magnet and screw holes instead of refined holes (Q6).
 - Sub-divided feet (half cells, or a base division above 1) get holes only with Only corners, since
   each hole sits at a fixed distance from a sub-foot's center, which falls outside the smaller foot.
 - The Overall height does not include the lip: a regular lip stands 3.55 mm above it, as in the
   original.
 - At most 4 compartments per grid cell (a 10.5 mm pitch, 9.0 mm compartments), since narrower
-  compartments make the original drop pieces.
+  compartments make the original drop pieces (Q28).
+- At most 2 compartments per grid cell along Y when the label tab spans the compartment's width
+  (Full, or any tab on compartments up to 53.2 mm wide) and the scoop is above 0. The tab covers
+  the top of the compartment from its back to about 16 mm, and the original closes compartments
+  shallower than about 16.6 mm under it (3 or more per cell); at 2 per cell (19.2 mm and deeper) a
+  slot stays open in front of the tab. A bin half a cell deep with the regular lip has one 18.6 mm
+  compartment, which such a tab also closes, so validation removes the tab there (Q30).
+- Cylinders along X or Y are limited to 100 overlapping pairs along their axis, for the build time
+  (see Limits). The original has no limit.
+- The page builds at Cadova's default segmentation (2 degrees, 0.15 mm), finer than the file's
+  `$fa = 8`, `$fs = 0.25`: the scoop circle has 180 segments where the file has 45, for example.
+  Only the fillet sphere keeps OpenSCAD's 45 segments (`BinDesign.productionFillets`). The default
+  bin is 101433.36 mm^3, 0.11 percent less than the file's 101549.88 mm^3
+  (`gridfinity-rebuilt-bins.scad -D divx=1 -D divy=1` at its own settings).
 - Bins under 21 mm tall have no tabs in the original, so Tab style is not listed for them.
 - The custom `cut()` layouts of the file's examples need source editing and are not offered.
 
@@ -130,12 +172,19 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
   The page uses the exact Minkowski sum with 45 sphere segments. See `../GridfinityRebuilt/README.md`.
 - Base division 3 and 4 on the page, and more than 8 compartments per axis: they miss the 5 s rule
   (see Limits).
+- Up to 12 cylinders per axis without an overlap limit: 12 x 12 cylinders 160 mm long along X take
+  9.07 to 9.29 s of CPU time for the download, and 12 x 12 vertical cylinders 4.51 to 4.56 s, above
+  the 4.3 s that keeps the margin of the compartment limit.
+- A tab removed whenever compartments are shallow, instead of the Y limit: it keeps more
+  compartments but drops a tab style the user chose; the limit keeps the tabs, as the label is the
+  reason to choose a tab style.
 
 ## License and credits
 
-MIT, see `LICENSE`. Original Gridfinity system by Zachary Freedman and Voidstar Lab LLC. Baseplate
-design from [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad)
-by Kenneth Hodson (MIT). This is a port to Swift and Cadova by David Green. `LICENSE` reproduces
+MIT, see `LICENSE`. Original Gridfinity system by Zachary Freedman and Voidstar Lab LLC. The
+baseplate and the standard bin are ports of
+[gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth
+Hodson (MIT). This is a port to Swift and Cadova by David Green. `LICENSE` reproduces
 the licenses of gridfinity-rebuilt-openscad and of Gridfinity.
 
 ## Dependencies
@@ -155,7 +204,7 @@ swift run gridfinity-bin
 
 `swift run gridfinity-baseplate` writes `Models/Baseplate.3mf` for the default plate (5 x 5 cells,
 thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf` for the default
-bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). The package has 108 tests, all
+bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). The package has 117 tests, all
 passing.
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable

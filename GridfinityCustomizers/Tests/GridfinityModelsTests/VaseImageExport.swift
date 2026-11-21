@@ -1,0 +1,27 @@
+import Testing
+import Foundation
+import Cadova
+@testable import GridfinityModels
+
+/// Opt-in: writes the Swift geometry of each image case as `<case>-swift.stl` for
+/// LiddedBin/Reference/tools/render_section.py. Run with
+/// `GRIDFINITY_IMAGES=<dir> swift test --skip-update --filter VaseImageExport`.
+struct VaseImageExport {
+    static let directory = ProcessInfo.processInfo.environment["GRIDFINITY_IMAGES"]
+
+    /// Reference case name and the Swift geometry for it.
+    static let cases: [(String, @Sendable () throws -> any Geometry3D)] = [
+        ("m_shell", { VaseGeometry(try VaseReference.configuration("m_shell")).shell(cornerSegments: 16) }),
+    ]
+
+    @Test(.enabled(if: directory != nil))
+    func `export the image cases as STL`() async throws {
+        let dir = URL(filePath: try #require(Self.directory), directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for (name, make) in Self.cases {
+            let g = try make().withSegmentation(count: 64)
+            let file = try await ModelFileGenerator.build(named: name, options: .format3D(.stl)) { g }
+            try await file.write(to: dir.appending(path: "\(name)-swift.stl"))
+        }
+    }
+}

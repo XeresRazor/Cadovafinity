@@ -72,6 +72,24 @@ CALIBRATION_CASES["calib_tube_slit"] = (
 TUBE_PROBES = [("x", 0.0005, 3, 6), ("x", 2, 3, 6), ("y", 4.5, -1, 1)]
 SECTIONS["calib_tube_slit"] = [(-1.5, TUBE_PROBES), (0.5, TUBE_PROBES)]
 
+# The vase shell (Task 5): block_vase, and block_vase_base with the scoop off and style_tab=6
+# (so n_st = 6), which is exactly the floor, the wall and the magic slice.
+VASE_DEFS_CASES.update({
+    "m_vase": ("vase", []),
+    "m_shell": ("shell", ["enable_scoop_chamfer=false", "style_tab=6"]),
+    "m_shell_nolip": ("shell", ["enable_scoop_chamfer=false", "style_tab=6", "enable_lip=false"]),
+    "m_shell_2x3_nozzle04": ("shell", ["enable_scoop_chamfer=false", "style_tab=6", "gridx=2", "gridy=3",
+                                       "nozzle=0.4", "layer=0.2"]),
+})
+# The magic slice runs along +X at y = 0 to 0.001 from z = d_bottom + 0.001. Heights: just below
+# its start (inside the 0.001 mm band above the floor), just above it, and mid-wall. Probes: across
+# the +X wall through the slice, and beside it as a control.
+SLICE_1X = [("x", 0.0005, 15, 25), ("x", 2.0, 15, 25)]
+SECTIONS["m_shell"] = [(1.0505, SLICE_1X), (1.0515, SLICE_1X), (10.325, SLICE_1X)]
+SECTIONS["m_shell_nolip"] = [(1.0505, SLICE_1X), (1.0515, SLICE_1X), (10.325, SLICE_1X)]
+SECTIONS["m_shell_2x3_nozzle04"] = [(0.6005, [("x", 0.0005, 35, 45)]), (0.6015, [("x", 0.0005, 35, 45)]),
+                                    (10.3, [("x", 0.0005, 35, 45)])]
+
 # The vase file's top-level model call (lines 69 to 71), removed in the definitions wrapper.
 VASE_TOP_LEVEL = (
     'color("tomato")\n'
@@ -88,6 +106,8 @@ if (case == "derived") {
                     shiftauto(1, n_x), shiftauto(n_x, n_x)]);
     cube(1);
 }
+if (case == "vase") block_vase();
+if (case == "shell") { $dh = d_height; block_vase_base(); }
 """
 DERIVED_OUT = HERE / "derived.json"
 DERIVED_FIELDS = ["d_bottom", "x_l", "dht", "d_height", "f2c", "me", "m", "d_ramp", "d_edge",

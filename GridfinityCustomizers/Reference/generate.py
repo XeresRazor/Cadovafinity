@@ -6,6 +6,8 @@ Cases in DEFS_CASES test the cutter modules on their own. They run a wrapper wri
 Reference/generated/baseplate-defs.scad at run time (the original is never edited): the baseplate
 source with its top-level gridfinityBaseplate call removed, its includes made absolute, and a
 `case` selector appended; see defs_scad().
+Cases in LIPFIX_CASES run a patched copy of the bins file, Reference/generated/bins-lipfix.scad,
+that passes the lip style to gridfinityInit; see lipfix_scad().
 
 Volume and bounds are measured on OpenSCAD's full-precision ASCII STL. The STL kept in
 Reference/stl/ for the symmetric-difference check then has every coordinate rounded to float32,
@@ -64,11 +66,52 @@ CASES = {
 }
 
 # Whole bins: gridfinity-rebuilt-bins.scad run directly with -D defines (it builds its model on
-# include). Case name -> list of NAME=VALUE defines.
+# include). Case name -> list of NAME=VALUE defines. The file's defaults apply otherwise: 3x2x6,
+# style_hole = 4, style_tab = 1, scoop = 1, a solid interior.
+_LIP_MODE2 = ['gridx=2', 'gridy=1', 'divx=2', 'divy=1', 'gridz_define=2', 'gridz=40', 'style_hole=0']
+_DIV2X1 = ['gridx=2', 'gridy=1', 'gridz=3', 'divx=2', 'divy=1', 'style_hole=0']
 BIN_CASES = {
     "bins_default": [],
+    "bins_1x1x3_holes1": ['gridx=1', 'gridy=1', 'gridz=3', 'style_hole=1'],
+    "bins_1x1x3_holes3": ['gridx=1', 'gridy=1', 'gridz=3', 'style_hole=3'],
+    "bins_2x1x3_div2x1": _DIV2X1,
+    "bins_3x2x6_div3x2_full": ['divx=3', 'divy=2', 'style_tab=0', 'style_hole=0'],
+    **{
+        f"bins_2x2x6_div1x1_tab{n}": ['gridx=2', 'gridy=2', 'divx=1', 'divy=1', f'style_tab={n}', 'style_hole=0']
+        for n in (2, 3, 4, 5)
+    },
+    "bins_6x1x6_div3x1_auto": ['gridx=6', 'gridy=1', 'divx=3', 'divy=1', 'style_hole=0'],
+    "bins_2x2x2_div2x2": ['gridx=2', 'gridy=2', 'gridz=2', 'divx=2', 'divy=2', 'style_hole=0'],
+    "bins_noscoop": ['gridx=2', 'gridy=1', 'gridz=3', 'divx=2', 'divy=1', 'scoop=0', 'style_hole=0'],
+    "bins_scoop05_zsnap": [
+        'gridx=2', 'gridy=2', 'divx=2', 'divy=2', 'scoop=0.5',
+        'gridz_define=1', 'gridz=20', 'enable_zsnap=true', 'style_hole=0',
+    ],
+    "bins_lip1_mode2": _LIP_MODE2 + ['style_lip=1'],
+    "bins_lip2_mode2": _LIP_MODE2 + ['style_lip=2'],
+    "bins_lip1_mode2_fixed": _LIP_MODE2 + ['style_lip=1'],
+    "bins_lip2_mode2_fixed": _LIP_MODE2 + ['style_lip=2'],
+    "bins_lip0_patched": _DIV2X1,
+    "bins_1x1x6_div4x4": ['gridx=1', 'gridy=1', 'divx=4', 'divy=4', 'style_hole=0'],
+    "bins_half_0_5": ['gridx=0.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=0'],
+    "bins_corners_half": ['gridx=1.5', 'gridy=1', 'style_hole=2', 'only_corners=true', 'divx=1', 'divy=1'],
+    "bins_corners_refined": ['gridx=2', 'gridy=2', 'gridz=3', 'style_hole=4', 'only_corners=true'],
+    "bins_corners_style0": ['gridx=1', 'gridy=1', 'gridz=3', 'style_hole=0', 'only_corners=true'],
+    "bins_divbase2_holes": ['gridx=1', 'gridy=1', 'gridz=3', 'div_base_x=2', 'div_base_y=2', 'style_hole=1'],
+    "bins_divbase2_noholes": ['gridx=1', 'gridy=1', 'gridz=3', 'div_base_x=2', 'div_base_y=2', 'style_hole=0'],
+    "bins_cyl_x": [
+        'gridx=2', 'gridy=1', 'cdivx=2', 'cdivy=1', 'cd=12', 'ch=10', 'c_depth=1', 'c_orientation=0', 'style_hole=0',
+    ],
+    "bins_cyl_z": [
+        'gridx=2', 'gridy=2', 'cdivx=3', 'cdivy=2', 'cd=10', 'ch=5', 'c_depth=2', 'c_orientation=2', 'style_hole=0',
+    ],
+    "bins_internal_div": ['divx=2', 'divy=2', 'height_internal=10', 'style_hole=0'],
+    "bins_internal_solid": ['height_internal=10', 'style_hole=0'],
 }
 CASES.update(BIN_CASES)
+
+# Bin cases run on the patched copy written by lipfix_scad() instead of the bins file.
+LIPFIX_CASES = {"bins_lip1_mode2_fixed", "bins_lip2_mode2_fixed", "bins_lip0_patched"}
 
 # Cases run through the definitions-only wrapper (defs_scad()) instead of the baseplate file.
 DEFS_CASES = {
@@ -118,6 +161,22 @@ def defs_scad():
     return out
 
 
+def lipfix_scad():
+    """Writes Reference/generated/bins-lipfix.scad and returns its path.
+
+    The bins source with `l_grid, style_lip` passed to gridfinityInit (Q21: the original never
+    passes the lip style, so the wall and the cutters always keep the stacking lip).
+    """
+    text = BINS_SCAD.read_text()
+    text = replace_once(text, "height_internal) {", "height_internal, l_grid, style_lip) {")
+    lib = "gridfinity-rebuilt-utility.scad"
+    text = replace_once(text, f"include <{lib}>", f"include <{BINS_SCAD.parent / lib}>")
+    GENERATED_DIR.mkdir(exist_ok=True)
+    out = GENERATED_DIR / "bins-lipfix.scad"
+    out.write_text(text)
+    return out
+
+
 def parse_ascii_stl(path):
     verts = []
     for line in path.read_text().splitlines():
@@ -151,7 +210,14 @@ def round_stl_to_float32(path):
 
 def run_case(name, scad=None, stl=None):
     if scad is None:
-        scad = defs_scad() if name in DEFS_CASES else BINS_SCAD if name in BIN_CASES else SCAD
+        if name in DEFS_CASES:
+            scad = defs_scad()
+        elif name in LIPFIX_CASES:
+            scad = lipfix_scad()
+        elif name in BIN_CASES:
+            scad = BINS_SCAD
+        else:
+            scad = SCAD
     defines = [arg for d in CASES[name] for arg in ("-D", d)]
     STL_DIR.mkdir(exist_ok=True)
     stl = stl or STL_DIR / f"{name}.stl"

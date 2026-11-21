@@ -2,14 +2,14 @@
 
 Customizers for the standard Gridfinity components, written in Swift with
 [Cadova](https://github.com/tomasf/Cadova). Each component is meant to be its own web customizer
-page. The baseplate, the standard bin and the spiral vase bin are done; the lite bin is
-planned.
+page. The baseplate, the standard bin, the spiral vase bin and the lite bin are done.
 
 - `GridfinityModels`, the library: the baseplate model (`BaseplateConfiguration`,
   `BaseplateDesign`), the customizer's input with its defaults (`BaseplateInput`) and its ranges
   (`BaseplateLimits`); the standard bin's (`BinConfiguration`, `BinDesign`, `BinInput`,
   `BinLimits`); and the spiral vase model (`VaseConfiguration`, `VaseGeometry`, `VaseDesign`), its
-  input (`VaseInput`) and its ranges (`VaseLimits`).
+  input (`VaseInput`) and its ranges (`VaseLimits`); and the lite bin's (`LiteConfiguration`,
+  `LiteDesign`, `LiteInput`, `LiteLimits`).
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
 - `gridfinity-bin`, the executable: the standard bin customizer page's project.
 - `gridfinity-vase`, the executable: the spiral vase customizer page's project.
@@ -181,6 +181,128 @@ and 5.2 s with 6 x 6. `validated()` lowers 3 and 4 to 2.
 - A tab removed whenever compartments are shallow, instead of the Y limit: it keeps more
   compartments but drops a tab style the user chose; the limit keeps the tabs, as the label is the
   reason to choose a tab style.
+## The lite bin page
+
+A port of `gridfinity-rebuilt-lite.scad`. The lite bin is the standard bin with hollow feet: the
+feet are shells 0.95 mm thick above a floor, so the compartments reach down into them, with a
+boss of the same thickness around each hole. It uses less plastic and prints faster than the
+standard bin, and has no scoop. The page has one model, "Lite bin", made of one part named "Lite
+bin". The bin stands on its feet at z = 0, centered on the origin in X and Y. The page's
+description reports the resulting bin, for example "Bin: 3 x 3 cells, 125.5 x 125.5 x 45.55 mm"
+for the defaults, and the download is `Lite bin.3mf`. The mesh is 0.005 mm wider than
+`gx * 42 - 0.5`, as the OpenSCAD output is, and its highest vertex is 0.0004 mm below `topHeight`
+because the lip's top edge is rounded.
+
+The controls, in the order the page lists them. Every default comes from `LiteInput.defaults`
+and every range from `LiteLimits`. A control is listed only when the build reads it.
+
+| Control | Shown | Range | Default | OpenSCAD |
+|---|---|---|---|---|
+| Grid width | always | 0.5 to 4 cells, step 0.5 | 3 | `gridx` |
+| Grid depth | always | 0.5 to 4 cells, step 0.5 | 3 | `gridy` |
+| Height style | always | 7 mm units, Internal height, Overall height | 7 mm units | `gridz_define` |
+| Snap to 7 mm | Internal height, Overall height | on, off | off | `enable_zsnap` |
+| Lip style | always | Regular lip, No lip, No lip (same height) | Regular lip | `style_lip` |
+| Compartments X | always | 1 to 4, at most 4 per grid cell | 2 | `divx` |
+| Compartments Y | always | 1 to 4, at most 4 per grid cell | 2 | `divy` |
+| Tab style | bin 21 mm or taller | Full, Auto, Left, Center, Right, None | Auto | `style_tab` |
+| Holes | always | None, Magnet, Magnet and screw, Magnet and screw (printable slit) | None | `style_hole` |
+| Only corners | Magnet, Magnet and screw, Magnet and screw (printable slit) | on, off | off | `only_corners` |
+| Base division X | always | Auto, 1 | Auto | `div_base_x` |
+| Base division Y | always | Auto, 1 | Auto | `div_base_y` |
+| Bottom thickness | always | 0.4 to 5 mm, step 0.1 | 1 | `bottom_layer` |
+| Color | always | any color | #FF6347 (tomato) | |
+
+Exactly one height control is listed, by Height style: Height (2 to 12 units, step 1, default 6,
+`gridz`), Internal height (6.8 to 76.8 mm, step 1, default 34.8) or Overall height (14 to 84 mm,
+step 1, default 42; 17.548 mm and up without the lip). 34.8 mm inside and 42 mm overall are the
+same bin as 6 units. The lip stands above the Overall height by 3.55 mm. The storage heights
+are those of the standard bin's page (see "The bin page").
+
+The Holes control puts holes under the feet, each inside a boss. Feet smaller than a grid cell
+(Auto base division on a grid size that ends in a half cell) get holes only with Only corners.
+Bottom thickness is the floor under the hollow: a value below 0.4 mm gives the same floor as 0.4
+(the shrunken foot's own bottom), and above 5.25 mm the hollow's refill changes the part, so the
+range keeps every value meaningful.
+
+### How the hollow is built
+
+The original subtracts the whole tall bin (`height(20, 0)`, 135 mm, with the compartments) from
+the shrunken feet. Inside the interior footprint and in the height range of the feet, that bin is
+solid except for its cutters, so the port builds each cutter set once and intersects the feet with
+the tall bin's cutters instead of subtracting the tall bin (Q33). The production tall cut is
+`LiteTallCut.prism`: in that range the tall cutters are their straight middle section, an
+extrusion of the compartment rectangle plus the shadow of OpenSCAD's sphere (verified against the
+original at the same segmentation), which builds faster than the full cutters (4.89 s against
+5.21 s of CPU time for the slowest download). The part below the hollow, between z = 5 and 7.4,
+is built as in the original (Q34). The literal subtraction exists only in a test.
+
+### Limits
+
+The limits are provisional. The rule they come from, every configuration in range building and
+downloading in under 5 s of native CPU time in a release build, is a stand-in for the browser's
+single-threaded WebAssembly build, and no browser timings exist yet. The browser measurement
+decides whether they stay, widen or tighten. The numbers, the options for tightening and a
+memory-growth risk are in `docs/superpowers/notes/2026-11-21-lite-build-times.md`.
+
+- Grid: 0.5 to 4 cells per axis. The feet set the cost: each is built twice (the base and the
+  shrunken core), and a half cell grid has two feet per cell along that axis with Auto. The
+  slowest size in range is 3.5 x 3.5 (49 feet); 4.5 x 4.5 takes 6.9 s to download.
+- Compartments: 1 to 4 per axis, at most 4 per grid cell. 8 x 8 takes over 5 s on every grid from
+  2.5 x 2.5 up, and 5 x 5 takes 5.3 s on the slowest grid.
+- Base division: Auto and 1. Base division 2 quadruples the feet and takes 5.5 s on 4 x 4.
+  `LiteLimits.baseDivision` is `.one`, and `validated()` lowers larger values to it; the design
+  builds them, as the original does.
+- Heights: the standard bin's ranges. The height changes the time by under 5 percent.
+- Bottom thickness: 0.4 to 5 mm. The thickest floor is the slowest, about 10 percent over 1 mm.
+
+The slowest bin in range (3.5 x 3.5 x 12 units, 4 x 4 compartments, slit holes, 5 mm floor) takes
+4.4 to 4.7 s of CPU time to build and 4.8 to 4.9 s for the download with its 3MF (0.4 to 0.6 s of
+wall time), 2 to 4 percent under the rule. Native memory peaks at 717 MB for it (188k triangles,
+a 2.5 MB 3MF), against 265 MB and 59k triangles for the default bin. Memory also grows by about
+115 MB with each download in one process, which a page that rebuilds on every change could notice
+in a browser.
+
+### Differences from the original
+
+- The lip styles remove the lip. In the original, `gridfinity-rebuilt-lite.scad` does not pass
+  `style_lip` to `gridfinityInit`, so lip styles 1 and 2 change only the height and the wall keeps
+  its stacking lip (Q31). The port passes the lip style to the wall and the cutters. The
+  configuration `LiteConfiguration.openSCADOriginal` turns this off and reproduces the file
+  exactly.
+- The bottom thickness is 0.4 to 5 mm (Q32). In the original every value up to 0.3935 mm gives the
+  same floor, and above 5.25 mm part B refills the hollow.
+- Refined holes (style 4) are not offered: the original's refined hole ignores the core's offset,
+  so no boss is left around it, and the file omits it from its choices (Q9).
+- At least one compartment per axis (Q8). A count of 0 in the original gives the plain solid bin,
+  which is the standard bin with the Solid interior.
+- Only corners is offered only for hole styles 1 to 3 (Q22): with None the original cuts four
+  plain magnet holes.
+- At most 4 compartments per grid cell, since in narrower compartments the original replaces a
+  cutter piece by a bare sphere that notches the floor (Q28). The lite bin has no scoop, so a tab
+  across the compartment closes no pocket and there is no lower limit along Y under tabs (Q35).
+- Sub-divided feet (half cells with Auto) get holes only with Only corners, since each hole sits
+  at a fixed distance from a sub-foot's center, which falls outside the smaller foot (Q4).
+- The Overall height does not include the lip: a regular lip stands 3.55 mm above it, as in the
+  original (Q25).
+- Bins under 21 mm tall have no tabs in the original, so Tab style is not listed for them (Q26).
+- The page builds at Cadova's default segmentation (2 degrees, 0.15 mm), finer than the file's
+  `$fa = 8`, `$fs = 0.25`. Only the fillet sphere keeps OpenSCAD's 45 segments
+  (`LiteDesign.productionFillets`).
+- Base division 2 to 4 are not offered (see Limits).
+
+### Alternatives considered
+
+- Subtracting the tall bin as the original does: the same part, with the tall bin built as a full
+  bin a second time.
+- `LiteTallCut.cutters`, the full tall cutters, as the production tall cut: the same part, and
+  5.21 s of CPU time to download the slowest case against 4.89 s for `.prism`.
+- The standard bin's limits (grid 6, compartments 8, base division 2): up to 11.65 s of CPU time
+  to download and 1.8 GB of memory.
+- Limits that keep the slowest case at or under 4.3 s, the standard bin's margin: for example grid
+  0.5 to 3 with 1 to 4 compartments, or grid 0.5 to 4 with 1 to 3 compartments (4.61 s, still
+  over). They are listed in the build-times note and wait for the browser timings.
+
 ## The spiral vase page
 
 A port of `gridfinity-spiral-vase.scad`, for a slicer's spiral vase mode. The page has two models,
@@ -316,7 +438,7 @@ have no length left, hence the limit of 3 per cell.
 ## License and credits
 
 MIT, see `LICENSE`. Original Gridfinity system by Zachary Freedman and Voidstar Lab LLC. The
-baseplate, the standard bin and the spiral vase bin are ports of
+baseplate, the standard bin, the spiral vase bin and the lite bin are ports of
 [gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) by Kenneth
 Hodson (MIT). This is a port to Swift and Cadova by David Green. `LICENSE` reproduces
 the licenses of gridfinity-rebuilt-openscad and of Gridfinity.
@@ -335,33 +457,38 @@ swift test
 swift run gridfinity-baseplate
 swift run gridfinity-bin
 swift run gridfinity-vase
+swift run gridfinity-lite
 ```
 
 `swift run gridfinity-baseplate` writes `Models/Baseplate.3mf` for the default plate (5 x 5 cells,
 thin, 209.5 x 209.5 x 4.4 mm). `swift run gridfinity-bin` writes `Models/Bin.3mf` for the default
 bin (3 x 2 cells, one compartment, 125.505 x 83.505 x 45.5476 mm). `swift run gridfinity-vase`
-writes `Models/Vase bin.3mf` and `Models/Vase base.3mf` for the default bin and base. The package
-has 218 tests, all passing.
+writes `Models/Vase bin.3mf` and `Models/Vase base.3mf` for the default bin and base. `swift run gridfinity-lite`
+writes `Models/Lite bin.3mf` for the default lite bin (3 x 3 cells, 2 x 2 compartments, 125.505 x
+125.505 x 45.5476 mm). The package has 287 tests in 36 suites, all passing, with 3 known issues, all
+in the lite bin's `lite_1x1x6_div5x5` case, which is out of range (5 compartments in a cell).
 
 `Tests/GridfinityModelsTests/CatalogTests.swift` runs the built executable
 (`.build/debug/gridfinity-baseplate`, and `gridfinity-vase` in `VaseCatalogTests.swift`) the way the web customizer does, with
 `CADOVA_CUSTOMIZER_REQUEST`, and checks the controls it lists for each plate style and sizing mode,
 their defaults, ranges and order, the page text, and the downloaded 3MF. `BinCatalogTests.swift`
 does the same for `gridfinity-bin`: the controls for each interior, height style and hole style,
-the choices, defaults, ranges and units, and the downloaded 3MF. `swift test` does not build the
+the choices, defaults, ranges and units, and the downloaded 3MF. `LiteCatalogTests.swift` does
+the same for `gridfinity-lite`: the controls for each height style and hole style, the choices
+(no refined holes), defaults, ranges and steps, the description, and the downloaded 3MF. `swift test` does not build the
 executables, so run `swift build` before `swift test` after changing a `main.swift`.
 
 The benchmark tests (`BuildTimeTests.swift` for the baseplate, `BinBuildTimeTests.swift` for the
-bin, `VaseBuildTimeTests.swift` for the vase) are skipped unless `GRIDFINITY_BENCH=1` is set. The
+bin, `VaseBuildTimeTests.swift` for the vase, `LiteBuildTimeTests.swift` for the lite bin) are skipped unless `GRIDFINITY_BENCH=1` is set. The
 limits of the bin and the vase come from them: run
 `GRIDFINITY_BENCH=1 swift test --skip-update -c release -Xswiftc -enable-testing --no-parallel --filter BinBuildTime`
-(or `VaseBuildTime`; see the notes named above for the extra variables).
+(`VaseBuildTime` or `LiteBuildTime`; see the notes named above for the extra variables).
 
 `VaseSoundnessTests.swift` builds vase bins and bases at the corners
 of the ranges, as the page validates them, and checks that each part is one solid (cavities
 aside) with its lowest point on the bed, that every layer of a bin has one outer outline, the one
 the slicer's spiral traces (except where the original's dividers stand free, above their last
-slab), and that a base has nothing but the X cross above its foot. The suite has 218 tests, all passing.
+slab), and that a base has nothing but the X cross above its foot.
 
 ## Reference models
 
@@ -404,4 +531,4 @@ python3 -I Reference/generate.py thin_2x2   # one case
 ## Web customizer pages
 
 The repository workflow builds the web customizer pages and publishes them to GitHub Pages. The baseplate page is published at <https://xeresrazor.github.io/Cadovafinity/baseplate/>, the
-standard bin page at <https://xeresrazor.github.io/Cadovafinity/bins/standard/> and the spiral vase page at <https://xeresrazor.github.io/Cadovafinity/bins/vase/>.
+standard bin page at <https://xeresrazor.github.io/Cadovafinity/bins/standard/>, the spiral vase page at <https://xeresrazor.github.io/Cadovafinity/bins/vase/> and the lite bin page at <https://xeresrazor.github.io/Cadovafinity/bins/lite/>.

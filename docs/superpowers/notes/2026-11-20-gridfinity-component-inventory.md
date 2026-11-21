@@ -334,21 +334,23 @@ Derived: same `$dh` as bins. `bottom_layer` and `gridz` are read as globals insi
 - tall = `gridfinityInit(gx, gy, height(20, 0), 0, 42) children` moved down `4*h_base`: a 135 mm bin whose
   solid parts are the dividers, so `core - tall` keeps the core only under compartments.
 - A = `(gridfinityInit(... children) + gridfinityBase(...)) - ((core + slab from h_base+d_clear, h_base tall) - tall)`.
-- B = `(gridfinityInit(... children) - (core - tall))` moved down 1.6 mm, clipped to z 5...9 (`rounded_rectangle(gx*1000, gy*1000, gz*1000, gridz)` at z = 9 removed, z < 5 removed): extends the dividers' lower part into the hollow.
+- B = `(gridfinityInit(... children) - (core - tall))` moved down 1.6 mm, clipped to z 5...9 before the move and to z above 5 after it (`rounded_rectangle(gx*1000, gy*1000, gz*1000, gridz)` at z = 9 removed, z < 5 removed), so B lies between z = 5 and 7.4: it extends the dividers' lower part into the hollow.
+
+The compartments are evaluated in four `gridfinityInit` calls (lines 69, 92, 103, 123) with two distinct heights: the bin's `$dh` (69, 103) and the tall bin's `height(20, 0)` = 135 mm (92, 123). Inside the interior footprint and between z = 0.39 and 10.25 the moved tall bin is solid except for its cutters, so `core - tall` equals `core` intersected with the tall cutters (Q33). The lite port is done (`LiteDesign`): it builds each cutter set once.
 
 | Module | Status |
 |---|---|
-| `gridfinityInit` (three times), `height` | PORTED |
-| `cutEqual`, `cut`, `block_cutter` (evaluated three times, with `$dh` of the bin and 135 mm) | MISSING |
-| `gridfinityBase` with `off` < 0 and `final_cut = false` | MISSING |
-| `block_base_hole` with `o` | MISSING |
+| `gridfinityInit` (four times), `height` | PORTED |
+| `cutEqual`, `cut`, `block_cutter` (evaluated four times, with `$dh` of the bin and 135 mm) | PORTED |
+| `gridfinityBase` with `off` < 0 and `final_cut = false` | PORTED |
+| `block_base_hole` with `o` | PORTED |
 | `rounded_rectangle` | PORTED |
 
 ### 3.4 Hard techniques
 
-Nothing new beyond the bin: booleans of large solids, `minkowski` via the cutters (now three times).
-Cost is the concern: three full cutter sets per build **(inferred: at least 3x a bin's cutter time)**.
-Caching the cutter geometry once per `$dh` helps (Cadova caches by geometry identity; check).
+Nothing new beyond the bin: booleans of large solids, `minkowski` via the cutters (the original evaluates them four times).
+Cost is the concern: the port builds the bin's cutters and the tall bin's once each (Q33), and the feet twice.
+The build-time note is `2026-11-21-lite-build-times.md`.
 
 ### 3.5 Overlap with the lidded bin
 
@@ -575,7 +577,7 @@ then baseplate, then C1 to C4 (compartment bin), then lite, then vase.
 | Q5 | `block_base` 157 | `pattern_circular(abs(l - d_hole_from_side/2) < 0.001 ? 1 : 4)` compares 42 with 4, never true | drop the branch |
 | Q6 | `gridfinityBase` 136-142 | `only_corners` uses `block_base_hole(style_hole)` even for style 4, giving magnet plus screw cylinders, not refined holes, and without the `2*h_slit` lift | decide: match or use `refined_hole` at the corners |
 | Q7 | `pattern_linear` 498-505 | `ceil(x)` copies but centered with raw `x`, so `x = 1.5` gives copies at -10.5 and +31.5 (asymmetric, then clipped by `final_cut`); `x = 0` gives the range `[1:0]` (deprecated reversed range; behavior in 2026.10 to check) | port fractional counts faithfully for half-cell bins, guard zero |
-| Q8 | lite 60 | `cutEqual` without the `> 0` guard: `divx = 0` divides by zero **(inferred)** | clamp to 1 |
+| Q8 | lite 60 | `cutEqual` without the `> 0` guard. Verified: `divx = 0` gives an empty range, with no error and no division; the tall bin has no cutters, the hollow is empty and the result is the plain solid bin (1x1x3: 35572.231 mm^3, the standard solid bin without holes) | compartments at least 1 per axis, with no Solid choice since it would be the standard bin. Tested by `lite_divx0` (matched by `BinDesign` of the solid bin) and the validation tests |
 | Q9 | lite + `refined_hole` | lite offsets the core with `off`, but `refined_hole` ignores the offset, so style 4 in lite would leave no boss; the lite file omits 4 from its choices | do not offer 4 for lite |
 | Q10 | lite 129 | `rounded_rectangle(gx*1000, gy*1000, gridz*1000, gridz)` uses `gridz` as a corner radius; harmless for a clip block | reproduce as a plain box |
 | Q11 | baseplate | `calculate_off` reads the global `screw_together`, not its `sp` argument; skeleton with `sh == 0` adds `d_screw` (a diameter) as a floor height; `hole_pattern` has a bare `render();` (no effect); screw-together holes sit on the grid edge (`gx*42/2`), not the padded plate edge, so with fit-to-drawer padding they are buried **(inferred)**; `gridx = 0` with `distancex < 42` gives `gx = 0`; `d_screw_head` is only spacing (no head recess) | match by default; document the padding case; validate `gx >= 1` |
@@ -598,6 +600,11 @@ then baseplate, then C1 to C4 (compartment bin), then lite, then vase.
 | Q28 | `block_cutter` 376 | `transform_main(xlen - ...)` gets a non-positive length in narrow compartments: under `2 * r_f2 + v_cut_lip` = 7.25 mm in an end column with the regular lip (about 8.9 mm, `2 * r_f2 + 2 * v_cut_lip`, when one compartment spans both ends). The extrusion is empty, and `minkowski()` with an empty child returns the bare sphere, so that piece becomes a sphere of radius `r_f2 - 0.001` at the cutter's local origin: the compartment's back edge, centered on it in X, at z = `h_base + h_bot` = 7.2. It cuts a round notch through the floor under each divider (verified: 1x1x6 with 5 x 5 compartments, 10 spheres in the two end columns) | `validated()` allows at most 4 compartments per grid cell per axis (a 10.5 mm pitch, 9.0 mm compartments; Q30 lowers Y further under a spanning tab), where every extrusion is positive. `BlockCutter` leaves a group with a non-positive extrusion out and does not add the sphere, so it differs from the original only outside that cap (`lite_1x1x6_div5x5`, a known issue in `LiteTests`). Tested by `bins_1x1x6_div4x4` and the validation tests |
 | Q29 | `block_cutter` 327 | the automatic tab alignment uses `x == 0`, not `xcutfirst`, so a lipless bin still gets a left tab in its first column | keep. Tested by `cutter_lipless_auto_wide` |
 | Q30 | `block_cutter` 386-387 | a tab that spans the compartment's width (Full, or any tab when `xlen - d_tabw <= 4 * r_f2`, so no partial-tab groups open the pocket beside it) covers the top from the back to about 16 mm. With a scoop above 0 and 3 or more compartments per cell along Y (9 to 16.6 mm deep), OpenSCAD closes the pocket in most heights and lip styles; at 2 per cell (19.2 mm and deeper) a slot stays open, and without a scoop every count stays open. Half a cell deep, the one compartment is 18.6 mm deep, and a scoop with the regular lip closes it too | `validated()` allows at most 2 compartments per cell along Y under a spanning tab with a scoop (`BinDesign.tabClosesShallowCompartments`) and removes such a tab from a bin half a cell deep with the regular lip; the design reproduces the closed pockets of an unvalidated configuration. Tested by the validation tests, `bins_1x1x6_div4x2` and the shell count of `BinTests` (17 shells for the original's 4 x 4, 1 after validation) |
+| Q31 | lite 69, 103 | the lite file has Q21's defect: `gridfinityInit` is called without `sl`, so `$style_lip` is always 0 and the lip styles change only the height. Verified: 1x1x6 with `style_lip = 1` in units mode is 12413.455 mm^3, identical to `style_lip = 0` | fix as Q21 does: `LiteConfiguration.lipStyleShapesWall` (default true), preset `LiteConfiguration.openSCADOriginal`. Tested by `lite_lip1_units` (preset), `lite_lip1_units_fixed`, `lite_lip{1,2}_mode2_fixed` and `lite_lip0_patched` (a patched copy that passes the lip style to both calls; the tall bin keeps the regular lip) |
+| Q32 | lite 84, 117 | `bottom_layer` saturates at both ends: the core's foot starts at 0.3935 mm, so any value up to it (and negatives) gives that floor; above `h_base + d_clear` = 5.25 mm the slab starts the hollow and part B refills it (1x1x3: 0, 0.2, 0.39 and -1 all 8621.326 mm^3; 0.4: 8628.682; 5: 14576.830; 5.25 and 5.5: 14963.277) | Bottom thickness 0.4 to 5 mm in steps of 0.1: every value in range changes the part and no refill appears. The design reproduces any value unvalidated. Tested by `lite_bottom0` against `lite_bottom039`, `lite_bottom04` and `lite_bottom5` |
+| Q33 | lite 69, 92, 103, 123 | `gridfinityInit` is called four times with the compartments, in two contexts (the bin's `$dh` and the 135 mm tall bin). Inside the footprint and between z = 0.39 and 10.25 the moved tall bin is solid except for its cutters (2x1x6, style 3: `core - tall` and `core` intersected with the tall cutters are both 24390.791 mm^3) | build each cutter set once and make the hollows intersections with the tall cutters (`LiteTallCut.cutters`, and `.prism`, the exact straight section as an extrusion plus the sphere's shadow, which is the production cut). The literal subtraction exists only in a test. Tested by `lite_piece_hollow_{a,b}` and `lite_piece_tall_section*` |
+| Q34 | lite 98-132 | part B is the bin minus `core - tall`, moved down 1.6 mm and clipped from z = 9 before the move and below z = 5 after it, so it lies between z = 5 and 7.4 (2x1x6, style 3: 762.805 mm^3) | port as the shell minus the second hollow, intersected with 6.6 <= z <= 9 and moved down 1.6. Tested by `lite_piece_part_b` |
+| Q35 | `block_cutter` 386-387, lite | Q30's spanning-tab closure needs a scoop above 0, and the lite file passes `scoop_weight = 0`. Verified: 1 to 4 compartments per cell along Y under Full and Auto tabs, heights 3 to 12 units, every lip style and bins half a cell deep all have one shell | no limit along Y under tabs and no tab removed for the lite bin: 4 per cell on both axes (Q28). Tested by the shell count of `lite_1x1x6_div4x4_full`, the sweep and the validation tests |
 
 ### 5.4 Verification: OpenSCAD reference cases
 

@@ -27,8 +27,7 @@ Ported:
 - `ConvexPolytope`, `minkowskiSum` and `FilletSettings`, the exact fillet construction
 - the helpers `patternLinear` (both overloads), `patternCircular`, `copyMirror`, `roundedSquare` and `clamp`
 
-Not yet ported: the lite bin. The standard bin and spiral vase customizers are in
-`../GridfinityCustomizers`.
+The standard bin, spiral vase bin and lite bin customizers are in `../GridfinityCustomizers`.
 
 `wallProfile` and `wallSubProfile` take an optional `innerWall:`, the wall's width at its foot.
 It defaults to `dWall / 2`, the value of gridfinity-rebuilt-utility.scad; the spiral vase passes

@@ -29,3 +29,17 @@ public func symmetricDifferenceVolume(
 /// `symmetricDifferenceTolerance:` with about 10x its own measured noise, but never above the
 /// smallest defect it needs to catch.
 public let defaultSymmetricDifferenceTolerance: Double = 0.05
+
+/// Lowest symmetric difference in mm^3 that a valid pair of meshes can produce.
+///
+/// The volume of `(A minus B) plus (B minus A)` cannot be negative for closed, outward-facing
+/// meshes. A negative value means one of them has inverted or inconsistent triangles, as a
+/// folded convex hull produces (-0.016 to -10 mm^3 in the fillet spike). Valid cases measure
+/// between 0 and about 1e-5 mm^3, so -1e-3 leaves room for rounding without hiding such a mesh.
+public let lowestValidSymmetricDifference: Double = -1e-3
+
+/// Whether a measured symmetric difference can come from two valid meshes: false when it is
+/// below `lowestValidSymmetricDifference`, which indicates an invalid mesh.
+public func symmetricDifferenceIsValid(_ v: Double) -> Bool {
+    v >= lowestValidSymmetricDifference
+}

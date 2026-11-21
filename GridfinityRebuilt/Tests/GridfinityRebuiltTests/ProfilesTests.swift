@@ -33,6 +33,26 @@ struct ProfilesTests {
         #expect(problems.isEmpty, "\(problems)")
     }
 
+    @Test func `wall sub-profile matches OpenSCAD`() async throws {
+        try await expectMatchesReference("profile_wall_sub", d.wallSubProfile(height: dh).extruded(height: 10))
+    }
+
+    // The vase's profile_wall_sub_sub override puts nozzle * 2 where the utility file has
+    // d_wall / 2, so OpenSCAD's profile with d_wall = 2.4 is the vase profile for a 0.6 nozzle.
+    @Test func `wall profile with a 1.2 mm inner wall matches OpenSCAD with d_wall 2.4`() async throws {
+        try await expectMatchesReference("profile_wall_inner12", d.wallProfile(height: dh, innerWall: 1.2).extruded(height: 10))
+    }
+
+    @Test func `wall sub-profile with a 1.2 mm inner wall matches OpenSCAD with d_wall 2.4`() async throws {
+        try await expectMatchesReference("profile_wall_sub_inner12", d.wallSubProfile(height: dh, innerWall: 1.2).extruded(height: 10))
+    }
+
+    @Test func `the default inner wall is half of dWall`() async throws {
+        let a = try await measure(d.wallProfile(height: dh).extruded(height: 10))
+        let b = try await measure(d.wallProfile(height: dh, innerWall: d.dWall / 2).extruded(height: 10))
+        #expect(a.volume == b.volume)
+    }
+
     @Test func `lipless wall profile matches OpenSCAD`() async throws {
         let actual = try await measure(d.lipelessWallProfile(height: dh).extruded(height: 10))
         let problems = compare(actual, try ReferenceSet.containing().metrics("profile_wall2"), volumeTolerance: 0.01, boundsTolerance: 0.05)

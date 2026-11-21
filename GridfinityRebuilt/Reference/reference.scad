@@ -149,6 +149,10 @@ else if (case == "init_cyl_x")               { gridfinityInit(2, 1, height(6), 0
 else if (case == "init_cyl_y")               { gridfinityInit(1, 2, height(6), 0) cutCylinders(1, 3, 8, 15, 2, 1); }
 else if (case == "init_cyl_z")               { gridfinityInit(2, 2, height(6), 0) cutCylinders(3, 2, 10, 5, 2, 2); }
 else if (case == "init_cyl_internal")        { gridfinityInit(2, 2, height(6), 12) cutCylinders(2, 2, 10, 3, 1, 2); }
+else if (case == "profile_wall_sub") {
+    $dh = 16;
+    linear_extrude(10) profile_wall_sub();
+}
 // CASES: later tasks append `else if (case == "...") { ... }` blocks above this line.
 
 // The outline used by the fillet spike: like profile_cutter, three small squares and a scoop arc.

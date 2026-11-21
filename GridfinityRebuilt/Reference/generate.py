@@ -34,7 +34,7 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "cutter_front_row_partial", "cutter_back_row_partial", "cutter_interior_row_noscoop",
          "cutter_last_column_partial", "cutter_shallow", "cutter_full_79_scoop03", "cutter_small_interior",
          "init_cutequal_2x1x3", "init_cutequal_3x2x6_tab0", "init_cutequal_lipless", "init_cut_clamped",
-         "init_cyl_x", "init_cyl_y", "init_cyl_z", "init_cyl_internal"]
+         "init_cyl_x", "init_cyl_y", "init_cyl_z", "init_cyl_internal", "profile_wall_sub"]
 
 # Cases that reuse a scad case with extra OpenSCAD defines. A later -D overrides the file's
 # own assignment, and derived values such as d_magic (computed in standard.scad from d_wall)
@@ -49,6 +49,8 @@ VARIANTS = {
     "profile_cutter_fn45": ("profile_cutter_scoop", ["$fn=45"]),
     # The page's fillet sphere: 45 segments (r_f2 at $fa = 8, $fs = 0.25), odd, so 23 rings.
     "cutter_partial_left_fn45": ("cutter_partial_left", ["$fn=45"]),
+    "profile_wall_inner12": ("profile_wall", ["d_wall=2.4"]),
+    "profile_wall_sub_inner12": ("profile_wall_sub", ["d_wall=2.4"]),
 }
 CASES += list(VARIANTS)
 

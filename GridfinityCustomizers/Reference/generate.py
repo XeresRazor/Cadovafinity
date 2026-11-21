@@ -1,6 +1,7 @@
-"""Runs OpenSCAD on gridfinity-rebuilt-baseplate.scad for each reference case and records volume and bounding box.
+"""Runs OpenSCAD on gridfinity-rebuilt-baseplate.scad and gridfinity-rebuilt-bins.scad for each reference case and records volume and bounding box.
 
-The baseplate file runs its model at include time, so it is run directly with -D overrides.
+The baseplate file and the bins file run their model at include time, so they are run directly
+with -D overrides.
 Cases in DEFS_CASES test the cutter modules on their own. They run a wrapper written to
 Reference/generated/baseplate-defs.scad at run time (the original is never edited): the baseplate
 source with its top-level gridfinityBaseplate call removed, its includes made absolute, and a
@@ -26,6 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-rebuilt-baseplate.scad").resolve()
+BINS_SCAD = (HERE / "../../../Lidded Bins/gridfinity-rebuilt-openscad/gridfinity-rebuilt-bins.scad").resolve()
 OUT = HERE / "reference.json"
 GENERATED_DIR = HERE / "generated"
 STL_DIR = HERE / "stl"
@@ -60,6 +62,13 @@ CASES = {
     ],
     "cutter_holes_pattern": ['case="cutter_holes_pattern"'],
 }
+
+# Whole bins: gridfinity-rebuilt-bins.scad run directly with -D defines (it builds its model on
+# include). Case name -> list of NAME=VALUE defines.
+BIN_CASES = {
+    "bins_default": [],
+}
+CASES.update(BIN_CASES)
 
 # Cases run through the definitions-only wrapper (defs_scad()) instead of the baseplate file.
 DEFS_CASES = {
@@ -141,7 +150,8 @@ def round_stl_to_float32(path):
 
 
 def run_case(name, scad=None, stl=None):
-    scad = scad or (defs_scad() if name in DEFS_CASES else SCAD)
+    if scad is None:
+        scad = defs_scad() if name in DEFS_CASES else BINS_SCAD if name in BIN_CASES else SCAD
     defines = [arg for d in CASES[name] for arg in ("-D", d)]
     STL_DIR.mkdir(exist_ok=True)
     stl = stl or STL_DIR / f"{name}.stl"

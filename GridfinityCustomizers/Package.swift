@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "GridfinityModels", targets: ["GridfinityModels"]),
         .executable(name: "gridfinity-baseplate", targets: ["gridfinity-baseplate"]),
+        .executable(name: "gridfinity-bin", targets: ["gridfinity-bin"]),
     ],
     dependencies: [
         .package(url: "https://github.com/tomasf/Cadova.git", from: "1.3.0"),
@@ -23,6 +24,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "gridfinity-baseplate",
+            dependencies: ["GridfinityModels", "Cadova"],
+            swiftSettings: [.interoperabilityMode(.Cxx)]
+        ),
+        .executableTarget(
+            name: "gridfinity-bin",
             dependencies: ["GridfinityModels", "Cadova"],
             swiftSettings: [.interoperabilityMode(.Cxx)]
         ),

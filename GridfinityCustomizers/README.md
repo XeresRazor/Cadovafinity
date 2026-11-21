@@ -8,6 +8,7 @@ page. The baseplate is first; the bin, the lite bin and the spiral vase bin are 
   `BaseplateDesign`), the customizer's input with its defaults (`BaseplateInput`) and its ranges
   (`BaseplateLimits`).
 - `gridfinity-baseplate`, the executable: the baseplate customizer page's project.
+- `gridfinity-bin`, the executable: the standard bin customizer page's project.
 
 ## The baseplate page
 
@@ -76,7 +77,8 @@ The two benchmark tests in `BuildTimeTests.swift` are skipped unless `GRIDFINITY
 
 ## Reference models
 
-The reference harness runs the original OpenSCAD baseplate file and records each case's volume and
+The reference harness runs the original OpenSCAD baseplate file (and, for cases named `bins_*`,
+`gridfinity-rebuilt-bins.scad`) and records each case's volume and
 bounding box in `Reference/reference.json`, plus an STL per case. OpenSCAD is required, and the
 original source is expected at `../../Lidded Bins/gridfinity-rebuilt-openscad/` relative to this
 directory.

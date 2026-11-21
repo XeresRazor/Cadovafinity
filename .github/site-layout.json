@@ -2,5 +2,6 @@
   { "id": "lidded",    "package-path": "LiddedBin",             "product": "lidded-bin",           "site-path": "bins/lidded" },
   { "id": "baseplate", "package-path": "GridfinityCustomizers", "product": "gridfinity-baseplate", "site-path": "baseplate" },
   { "id": "standard",  "package-path": "GridfinityCustomizers", "product": "gridfinity-bin",       "site-path": "bins/standard" },
-  { "id": "vase",      "package-path": "GridfinityCustomizers", "product": "gridfinity-vase",      "site-path": "bins/vase" }
+  { "id": "vase",      "package-path": "GridfinityCustomizers", "product": "gridfinity-vase",      "site-path": "bins/vase" },
+  { "id": "lite",      "package-path": "GridfinityCustomizers", "product": "gridfinity-lite",      "site-path": "bins/lite" }
 ]

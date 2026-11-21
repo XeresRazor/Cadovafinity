@@ -66,6 +66,57 @@ struct BlockCutterTests {
     @Test func `lipless wide compartment gets a left automatic tab`() async throws {
         try await expectCutter("cutter_lipless_auto_wide", Self.bin(2, 1, 16, lip: .removed), 0, 0, 2, 1, tab: 1, scoop: 1)
     }
+    // Branches the cases above do not reach
+    /// A front row alone: `ycutlast` false, so group 3 has no lip shift and group 2 no lip cut.
+    @Test func `partial tab in the front row of two`() async throws {
+        try await expectCutter("cutter_front_row_partial", Self.bin(2, 2, 37), 0, 0, 2, 1, tab: 2, scoop: 1)
+    }
+    /// A back row alone: `ycutfirst` false, so `extent` is 0.
+    @Test func `partial tab in the back row of two`() async throws {
+        try await expectCutter("cutter_back_row_partial", Self.bin(2, 2, 37), 0, 1, 2, 1, tab: 4, scoop: 1)
+    }
+    @Test func `partial tab without a scoop in an interior row`() async throws {
+        try await expectCutter("cutter_interior_row_noscoop", Self.bin(4, 3, 37), 0, 1, 2, 1, tab: 3, scoop: 0)
+    }
+    /// Only `xcutlast`: the lip end cuts at one end.
+    @Test func `partial tab in the last column only`() async throws {
+        try await expectCutter("cutter_last_column_partial", Self.bin(4, 1, 37), 2, 0, 2, 1, tab: 2, scoop: 1)
+    }
+    /// A compartment 9.0 mm deep under a tab: group 1's profile length is negative.
+    @Test func `compartment shallower than its tab`() async throws {
+        let cutter = BlockCutter(bin: Self.bin(1, 1, 37), x: 0, y: 0, w: 1, h: 0.25, tab: 1, scoop: 1)
+        #expect(cutter.frame.ylen - cutter.frame.extent - cutter.frame.cut < 0)
+        try await expectCutter("cutter_shallow", Self.bin(1, 1, 37), 0, 0, 1, 0.25, tab: 1, scoop: 1)
+    }
+    @Test func `full tab with a part scoop in the tallest bin`() async throws {
+        try await expectCutter("cutter_full_79_scoop03", Self.bin(3, 2, 79), 0, 0, 3, 0.25, tab: 0, scoop: 0.3)
+    }
+    @Test func `small interior compartment`() async throws {
+        try await expectCutter("cutter_small_interior", Self.bin(1, 1, 37), 0.75, 0.75, 0.25, 0.25, tab: 1, scoop: 1)
+    }
+    /// The page's fillets: the exact sum with a 45-segment sphere (odd, 23 rings), against OpenSCAD at
+    /// `$fn = 45`.
+    @Test func `production fillet sphere of 45 segments`() async throws {
+        let bin = BinGeometry(gridX: 2, gridY: 2, height: 37, fillets: FilletSettings(construction: .exact, segments: 45))
+        try await expectMatchesReference(
+            "cutter_partial_left_fn45", BlockCutter(bin: bin, x: 0, y: 0, w: 2, h: 2, tab: 2, scoop: 1),
+            references: refs, segments: 45)
+    }
+    /// Q24: group 0's lip end cuts are moved by +0.001 in OpenSCAD's X and Z (`du` and `dw` here) at
+    /// both ends. In this compartment, 249.6 mm deep, dropping the Z offsets gives a symmetric
+    /// difference of 2.7 mm^3 (1.35 per end; tolerance 0.05). The cases with both ends see it too
+    /// (0.11 mm^3 per end in `cutter_partial_left`); `cutter_first_auto`, with one end in a 16 mm
+    /// bin, does not. The X offset cannot be observed: it moves the end-cut prism along its own axis,
+    /// and the prism (`transform_main(2 * ylen)`, centered at `ylen/2`) reaches past the cutter's
+    /// profile (X from `r_f2` to `ylen - r_f2`) by `ylen/2` at each end, so the cut is the same with
+    /// and without it. Dropping it fails no test.
+    @Test func `lip end cuts of group 0 are offset by a thousandth`() async throws {
+        let cutter = BlockCutter(bin: Self.bin(1, 6, 37), x: 0, y: 0, w: 1, h: 6, tab: 5, scoop: 1, filleted: false)
+        #expect(cutter.frame.xcutfirst && cutter.frame.xcutlast)
+        let groups = cutter.pieces(scoopSegments: 64)
+        let g0 = try #require(groups.first { $0.fillet == 0 })
+        try await expectMatchesReference("cutter_deep_ends_raw_g0", cutter.rawGroup(g0.pieces), references: refs)
+    }
     @Test func `pieces without fillets match the raw references`() async throws {
         try await expectCutter("cutter_last_full_raw", Self.bin(3, 2, 37), 2, 1, 1, 1, tab: 0, scoop: 1, filleted: false)
         try await expectCutter("cutter_zsmall_noscoop_raw", Self.bin(2, 2, 9), 0, 0, 1, 1, tab: 1, scoop: 0, filleted: false)

@@ -128,6 +128,19 @@ else if (case == "cutter_lipless_noscoop") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 
 else if (case == "cutter_scoop05")         { $gxx = 1; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 1, 1, 0.5); }
 else if (case == "cutter_narrow_left")     { $gxx = 5; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(1.25, 0, 1.25, 1, 2, 1); }
 else if (case == "cutter_lipless_auto_wide") { $gxx = 2; $gyy = 1; $dh = 16; $dh0 = 0; $style_lip = 1; block_cutter(0, 0, 2, 1, 1, 1); }
+// Branches the cases above do not reach: a partial tab in a front row alone (ycutlast false) and in a
+// back row alone (ycutfirst false), an interior row with a partial tab and no scoop, a partial tab
+// with only xcutlast, compartments shallower than the profile (negative lengths in group 1), a full
+// tab with scoop 0.3 at 79 mm, a small interior compartment, and one cell 6 cells deep, where the
+// +0.001 offsets of fillet_cutter(0)'s lip end cuts exceed the tolerances (Q24)
+else if (case == "cutter_front_row_partial")  { $gxx = 2; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 2, 1, 2, 1); }
+else if (case == "cutter_back_row_partial")   { $gxx = 2; $gyy = 2; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 1, 2, 1, 4, 1); }
+else if (case == "cutter_interior_row_noscoop") { $gxx = 4; $gyy = 3; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 1, 2, 1, 3, 0); }
+else if (case == "cutter_last_column_partial") { $gxx = 4; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(2, 0, 2, 1, 2, 1); }
+else if (case == "cutter_shallow")            { $gxx = 1; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 0.25, 1, 1); }
+else if (case == "cutter_full_79_scoop03")    { $gxx = 3; $gyy = 2; $dh = 79; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 3, 0.25, 0, 0.3); }
+else if (case == "cutter_small_interior")     { $gxx = 1; $gyy = 1; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0.75, 0.75, 0.25, 0.25, 1, 1); }
+else if (case == "cutter_deep_ends")          { $gxx = 1; $gyy = 6; $dh = 37; $dh0 = 0; $style_lip = 0; block_cutter(0, 0, 1, 6, 5, 1); }
 else if (case == "init_cutequal_2x1x3")      { gridfinityInit(2, 1, height(3), 0) cutEqual(2, 1, 1, 1); }
 else if (case == "init_cutequal_3x2x6_tab0") { gridfinityInit(3, 2, height(6), 0) cutEqual(3, 2, 0, 0); }
 else if (case == "init_cutequal_lipless")    { gridfinityInit(2, 1, height(3), 0, l_grid, 1) cutEqual(2, 1, 1, 1); }

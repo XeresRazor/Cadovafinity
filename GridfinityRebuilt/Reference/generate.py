@@ -31,6 +31,8 @@ CASES = ["unit_cube", "profile_base", "profile_wall", "profile_wall2", "rounded_
          "cutter_partial_left", "cutter_partial_center", "cutter_partial_right", "cutter_auto_middle",
          "cutter_zsmall_noscoop", "cutter_lipless_noscoop", "cutter_scoop05",
          "cutter_narrow_left", "cutter_lipless_auto_wide",
+         "cutter_front_row_partial", "cutter_back_row_partial", "cutter_interior_row_noscoop",
+         "cutter_last_column_partial", "cutter_shallow", "cutter_full_79_scoop03", "cutter_small_interior",
          "init_cutequal_2x1x3", "init_cutequal_3x2x6_tab0", "init_cutequal_lipless", "init_cut_clamped",
          "init_cyl_x", "init_cyl_y", "init_cyl_z", "init_cyl_internal"]
 
@@ -45,6 +47,8 @@ VARIANTS = {
     "init_2x1x3_dw16": ("init_2x1x3", ["d_wall=1.6"]),
     # The scoop circle with 45 fragments, not a multiple of 4.
     "profile_cutter_fn45": ("profile_cutter_scoop", ["$fn=45"]),
+    # The page's fillet sphere: 45 segments (r_f2 at $fa = 8, $fs = 0.25), odd, so 23 rings.
+    "cutter_partial_left_fn45": ("cutter_partial_left", ["$fn=45"]),
 }
 CASES += list(VARIANTS)
 
@@ -57,6 +61,9 @@ RAW = {
     "cutter_partial_center_raw": ("cutter_partial_center", []),
     "cutter_last_full_raw": ("cutter_last_full", []),
     "cutter_zsmall_noscoop_raw": ("cutter_zsmall_noscoop", []),
+    # Group 0 alone, 249.6 mm deep: the only case where the +0.001 end-cut offsets (Q24) exceed
+    # the tolerances.
+    "cutter_deep_ends_raw_g0": ("cutter_deep_ends", ["$only=0"]),
 }
 # Groups 0 and 2 of a partial tab share the faces of the tab triangle exactly, so the unions of
 # all groups have a zero-thickness crack there; the partial cases are also compared group by group.

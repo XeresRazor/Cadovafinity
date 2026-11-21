@@ -32,14 +32,31 @@ public struct BinLimits: Sendable {
 
     /// Compartments per axis (divx, divy); at most `compartmentsPerCell` per grid cell (Q28).
     /// The slowest bin in range, 6x6x12 with 8 x 8 compartments without tabs and base division 2,
-    /// takes 4.3 s CPU (0.38 s wall); 9 x 9 takes 4.7 s and 10 x 10 5.2 s. 8 keeps a margin for
+    /// takes 4.3 s CPU to build (0.5 s wall) and 4.1 s to download; 9 x 9 takes 4.7 s and
+    /// 10 x 10 5.2 s. 8 keeps a margin for
     /// the browser, which builds on one thread and slower than native.
     public static let compartments = 1...8
     public static let compartmentsPerCell = 4
+    /// Compartments per grid cell along Y when the label tab spans the compartment's width and the
+    /// scoop is above 0 (`BinDesign.tabClosesShallowCompartments`, Q30). The tab covers the top of
+    /// the compartment from its back to about 16 mm. In OpenSCAD sections at 3 or more per cell
+    /// (compartments 9 to 16.6 mm deep) the pocket is closed in most heights and lip styles; at
+    /// 2 per cell (19.2 mm and deeper) a slot stays open in front of the tab in every height, lip
+    /// and scoop checked, and without a scoop every count stays open. A bin half a cell deep has
+    /// one 18.6 mm compartment, which a scoop closes under the regular lip, so `validated()`
+    /// removes the tab there.
+    public static let compartmentsPerCellUnderTab = 2
     public static let scoop = 0.0...1.0
-    /// Cylinders per axis (cdivx, cdivy). 12 x 12 on a 6x6x12 bin with base division 2 takes at
-    /// most 3.5 s CPU (along Y); 13 x 13 takes 2.6 s (vertical), so the count is not time-bound.
-    public static let cylinders = 1...12
+    /// Cylinders per axis (cdivx, cdivy). Vertical cylinders on a 6x6x12 bin with base division 2
+    /// take up to 3.9 s CPU for the download at 10 x 10, 4.4 s at 11 x 11 and 4.6 s at 12 x 12.
+    /// Along X or Y the time follows `maxOverlappingCylinderPairs`.
+    public static let cylinders = 1...10
+    /// The most pairs of cylinders that may overlap along their axis
+    /// (`BinDesign.overlappingCylinderPairs`); `validated()` lowers the count along the axis to stay
+    /// under it. On a 6x6x12 bin, cylinders 160 mm long take up to 9.3 s CPU for the download at
+    /// 12 x 12 (672 pairs), 5.1 s at 8 x 8 (200 pairs) and 4.0 s at 7 x 7 (126 pairs); with 100
+    /// pairs or fewer every probe takes at most 3.6 s.
+    public static let maxOverlappingCylinderPairs = 100
     public static let cylinderDiameter = 1.0...40.0
     public static let cylinderHeight = 0.5...80.0
     public static let cylinderDepth = 0.0...80.0
@@ -62,10 +79,13 @@ public extension BinConfiguration {
     /// Grid sizes are rounded to half cells. The height is clamped to its mode's range; with the
     /// lip removed in the overall-height mode the original subtracts the lip (Q2), so the minimum
     /// is raised by `h_lip` and every bin keeps a storage height of at least 9 mm. Compartments are
-    /// limited to four per grid cell (Q28), the scoop to 0...1 (Q19). The internal block height
-    /// applies only to a solid bin (Q3) and stays under its storage height. Only corners is kept
-    /// only for hole styles 1 to 3 (Q6, Q22). A base division above `BinLimits.baseDivision` is
-    /// lowered to it.
+    /// limited to four per grid cell (Q28), and along Y to two per cell when the label tab spans
+    /// the compartment's width and the scoop is above 0; such a tab is removed from a bin half a
+    /// cell deep with the regular lip (Q30). The scoop
+    /// is clamped to 0...1 (Q19). Cylinders along X or Y lose copies along their axis until at most
+    /// `BinLimits.maxOverlappingCylinderPairs` overlap. The internal block height applies only to a
+    /// solid bin (Q3) and stays under its storage height. Only corners is kept only for hole styles
+    /// 1 to 3 (Q6, Q22). A base division above `BinLimits.baseDivision` is lowered to it.
     func validated() -> BinConfiguration {
         var c = self
         let step = BinLimits.gridStep
@@ -79,14 +99,26 @@ public extension BinConfiguration {
         }
         c.gridZ = clamp(c.gridZ, heights)
 
-        c.compartmentsX = clamp(c.compartmentsX, Self.compartmentRange(cells: c.gridX))
-        c.compartmentsY = clamp(c.compartmentsY, Self.compartmentRange(cells: c.gridY))
+        c.compartmentsX = clamp(c.compartmentsX, Self.compartmentRange(cells: c.gridX, perCell: BinLimits.compartmentsPerCell))
         c.scoop = clamp(c.scoop, BinLimits.scoop)
+        // Q30: the tab's width needs only the X count. Half a cell deep, even one compartment is
+        // too shallow for a spanning tab under the regular lip.
+        if c.interior == .compartments && c.gridY < 1 && BinDesign(c).tabClosesShallowCompartments
+            && BinDesign(c).wallLipStyle == .regular {
+            c.tabStyle = .none
+        }
+        let underTab = c.interior == .compartments && BinDesign(c).tabClosesShallowCompartments
+        let perCellY = underTab ? BinLimits.compartmentsPerCellUnderTab : BinLimits.compartmentsPerCell
+        c.compartmentsY = clamp(c.compartmentsY, Self.compartmentRange(cells: c.gridY, perCell: perCellY))
+
         c.cylindersX = clamp(c.cylindersX, BinLimits.cylinders)
         c.cylindersY = clamp(c.cylindersY, BinLimits.cylinders)
         c.cylinderDiameter = clamp(c.cylinderDiameter, BinLimits.cylinderDiameter)
         c.cylinderHeight = clamp(c.cylinderHeight, BinLimits.cylinderHeight)
         c.cylinderDepth = clamp(c.cylinderDepth, BinLimits.cylinderDepth)
+        while BinDesign(c).overlappingCylinderPairs > BinLimits.maxOverlappingCylinderPairs {
+            if c.cylinderOrientation == .x { c.cylindersX -= 1 } else { c.cylindersY -= 1 }
+        }
 
         if c.interior == .solid {
             // Above the storage height the block would rise past its default top.
@@ -105,8 +137,8 @@ public extension BinConfiguration {
         return c
     }
 
-    private static func compartmentRange(cells: Double) -> ClosedRange<Int> {
-        let perCells = max(1, Int((Double(BinLimits.compartmentsPerCell) * cells).rounded(.down)))
+    private static func compartmentRange(cells: Double, perCell: Int) -> ClosedRange<Int> {
+        let perCells = max(1, Int((Double(perCell) * cells).rounded(.down)))
         return BinLimits.compartments.lowerBound...min(BinLimits.compartments.upperBound, perCells)
     }
 }

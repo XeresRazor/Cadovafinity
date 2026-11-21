@@ -120,12 +120,42 @@ struct BinTests {
     }
 
     @Test func `four compartments per cell`() async throws {
-        // Q28: the smallest compartments validation allows
+        // Q28 and Q30: the original's behavior (unvalidated). Along Y every tab closes its pocket.
         try await expectBin("bins_1x1x6_div4x4", Self.bin(1, 1, configure: Self.compartments(4, 4)))
+    }
+
+    /// The disconnected shells of a bin: one for a bin whose pockets are all open, one more for
+    /// each closed pocket (an inner shell of the mesh).
+    static func shells(_ c: BinConfiguration) async throws -> Int {
+        let g = BinDesign(c).geometry(cornerSegments: 16).withSegmentation(count: 64)
+        return try await ModelFileGenerator.evaluate { await $0.components(of: g).count }
+    }
+
+    @Test func `a tab that spans the compartment leaves the pockets open at two per cell`() async throws {
+        // Q30: the page's 4 x 4 request becomes 4 x 2, and every pocket opens
+        let requested = Self.bin(1, 1, configure: Self.compartments(4, 4))
+        let v = requested.validated()
+        #expect(v.compartmentsX == 4 && v.compartmentsY == 2 && v.tabStyle == .auto)
+        #expect(try await Self.shells(requested) == 17)
+        #expect(try await Self.shells(v) == 1)
+        try await expectBin("bins_1x1x6_div4x2", v)
+    }
+
+    @Test func `a bin half a cell deep without its tab is open`() async throws {
+        // Q30: with the auto tab the one compartment is closed; validation removes the tab
+        let requested = Self.bin(1, 0.5, configure: Self.compartments(1, 1))
+        let v = requested.validated()
+        #expect(v.tabStyle == .none)
+        #expect(try await Self.shells(requested) == 2)
+        #expect(try await Self.shells(v) == 1)
     }
 
     @Test func `a half-cell-wide bin`() async throws {
         try await expectBin("bins_half_0_5", Self.bin(0.5, 1, 3, configure: Self.compartments(1, 1)))
+    }
+
+    @Test func `two by two compartments in half a cell clip the filleted cutters`() async throws {
+        try await expectBin("bins_0_5x0_5x2_div2x2", Self.bin(0.5, 0.5, 2, configure: Self.compartments(2, 2)))
     }
 
     // MARK: Lip styles (Q2, Q21, Q25)

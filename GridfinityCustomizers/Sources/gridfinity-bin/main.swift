@@ -58,10 +58,10 @@ await Project(packageRelative: "Models") {
     var compartmentsX = defaults.compartmentsX
 
     @Parameter("Compartments Y", in: BinLimits.compartments, unit: "compartments",
-               description: "Number of compartments along Y (divy), at most 4 per grid cell")
+               description: "Number of compartments along Y (divy), at most 4 per grid cell. With a scoop and a label tab across the whole compartment (Full, or any tab on compartments up to 53.2 mm wide), at most 2 per grid cell: the tab covers the top of a shallower compartment and closes it. A bin half a cell deep with the regular lip gets no such tab.")
     var compartmentsY = defaults.compartmentsY
 
-    @Parameter("Tab style", description: "The label tab of each compartment (style_tab). A tab narrower than the compartment needs a compartment over 53.2 mm wide. Bins under 21 mm tall have no tabs.")
+    @Parameter("Tab style", description: "The label tab of each compartment (style_tab). A tab narrower than the compartment needs a compartment over 53.2 mm wide. Bins under 21 mm tall have no tabs. With a scoop, a tab across the whole compartment allows at most 2 compartments per grid cell along Y.")
     var tabStyle = defaults.tabStyle
 
     @Parameter("Scoop", in: BinLimits.scoop, step: 0.1,
@@ -69,11 +69,11 @@ await Project(packageRelative: "Models") {
     var scoop = defaults.scoop
 
     @Parameter("Cylinders X", in: BinLimits.cylinders, unit: "cylinders",
-               description: "Number of cylindrical holes along X (cdivx)")
+               description: "Number of cylindrical holes along X (cdivx). Cylinders along X that overlap the next ones on their axis are limited to 100 overlapping pairs; above that the count along X is lowered.")
     var cylindersX = defaults.cylindersX
 
     @Parameter("Cylinders Y", in: BinLimits.cylinders, unit: "cylinders",
-               description: "Number of cylindrical holes along Y (cdivy)")
+               description: "Number of cylindrical holes along Y (cdivy). Cylinders along Y that overlap the next ones on their axis are limited to 100 overlapping pairs; above that the count along Y is lowered.")
     var cylindersY = defaults.cylindersY
 
     @Parameter("Cylinder diameter", in: BinLimits.cylinderDiameter, unit: "mm",

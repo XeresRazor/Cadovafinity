@@ -93,6 +93,10 @@ BIN_CASES = {
     "bins_lip2_mode2_fixed": _LIP_MODE2 + ['style_lip=2'],
     "bins_lip0_patched": _DIV2X1,
     "bins_1x1x6_div4x4": ['gridx=1', 'gridy=1', 'divx=4', 'divy=4', 'style_hole=0'],
+    # Q30: what validation makes of a 4 x 4 request, with every pocket open
+    "bins_1x1x6_div4x2": ['gridx=1', 'gridy=1', 'divx=4', 'divy=2', 'style_hole=0'],
+    # A filleted cutter clipped by a 0.5-cell bin, with 2 x 2 compartments in 0.5 x 0.5 cells
+    "bins_0_5x0_5x2_div2x2": ['gridx=0.5', 'gridy=0.5', 'gridz=2', 'divx=2', 'divy=2', 'style_hole=0'],
     "bins_half_0_5": ['gridx=0.5', 'gridy=1', 'gridz=3', 'divx=1', 'divy=1', 'style_hole=0'],
     "bins_corners_half": ['gridx=1.5', 'gridy=1', 'style_hole=2', 'only_corners=true', 'divx=1', 'divy=1'],
     "bins_corners_refined": ['gridx=2', 'gridy=2', 'gridz=3', 'style_hole=4', 'only_corners=true'],

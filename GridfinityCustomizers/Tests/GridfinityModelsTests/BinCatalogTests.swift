@@ -254,6 +254,7 @@ import Foundation
             if ranges[label] == nil { #expect(p.minimum == nil && p.maximum == nil, "\(label)") }
         }
         #expect(range("Compartments X") == 1...8)
+        #expect(range("Cylinders X") == 1...10)
 
         let steps: [String: Double] = ["Grid width": BinLimits.gridStep, "Grid depth": BinLimits.gridStep,
                                        "Height": 1, "Internal height": 1, "Overall height": 1, "Scoop": 0.1]

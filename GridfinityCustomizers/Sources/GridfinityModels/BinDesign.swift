@@ -39,6 +39,48 @@ public struct BinDesign: Sendable {
     /// Tabs exist only when `($dh + h_base) / 7 >= 3` (`zsmall` false, Q26).
     public var tabsPossible: Bool { (storageHeight + d.hBase) / 7 >= 3 }
 
+    /// The width of each compartment of `cutEqual` (`xlen` in `block_cutter`).
+    public var compartmentWidth: Double {
+        (c.gridX * d.lGrid + d.dMagic) / Double(max(c.compartmentsX, 1)) - d.dDiv
+    }
+
+    /// The depth of each compartment of `cutEqual` along Y (`ylen` in `block_cutter`).
+    public var compartmentDepth: Double {
+        (c.gridY * d.lGrid + d.dMagic) / Double(max(c.compartmentsY, 1)) - d.dDiv
+    }
+
+    /// Whether each compartment's label tab spans its whole width: tabs are possible, the style is
+    /// not None, and either the style is Full or the compartment is too narrow for the partial-tab
+    /// branch of `block_cutter` (`xlen - d_tabw > 4 * r_f2`, over 53.2 mm), which opens the pocket
+    /// beside a narrower tab. Such a tab closes the top of a shallow compartment (Q30).
+    public var tabSpansCompartmentWidth: Bool {
+        tabsPossible && c.tabStyle != .none
+            && (c.tabStyle == .full || compartmentWidth - d.dTabw <= 4 * d.rF2)
+    }
+
+    /// Whether the label tab can close a shallow compartment: it spans the compartment's width and
+    /// the scoop is above 0. Without a scoop OpenSCAD leaves every compartment open (Q30).
+    public var tabClosesShallowCompartments: Bool { tabSpansCompartmentWidth && c.scoop > 0 }
+
+    /// The pairs of cylinders that overlap along their common axis. Cylinders along X (or Y) stand
+    /// in rows of `cdivx` (or `cdivy`) on one axis, `(gridx_mm - 2) / cdivx` apart and `2 * ch` long,
+    /// so two of them `k` places apart overlap when `k` spacings are under that length. Each such
+    /// pair is a boolean of two coaxial cylinders, and their number sets the build time. Vertical
+    /// cylinders have none.
+    public var overlappingCylinderPairs: Int {
+        let along: Int, across: Int, cells: Double
+        switch c.cylinderOrientation {
+        case .x: (along, across, cells) = (c.cylindersX, c.cylindersY, c.gridX)
+        case .y: (along, across, cells) = (c.cylindersY, c.cylindersX, c.gridY)
+        case .z: return 0
+        }
+        guard along > 1 else { return 0 }
+        let spacing = (cells * d.lGrid - 2) / Double(along)
+        var perRow = 0
+        for k in 1..<along where Double(k) * spacing < 2 * c.cylinderHeight { perRow += along - k }
+        return perRow * max(across, 0)
+    }
+
     /// The values `gridfinityInit` passes to its children.
     public func bin(fillets: FilletSettings = .matchingEnvironment) -> BinGeometry {
         BinGeometry(gridX: c.gridX, gridY: c.gridY, height: storageHeight, internalHeight: c.internalHeight,
